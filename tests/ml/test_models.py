@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.ml.models.generative import GenerativeContentOptimizer
 from src.ml.models.ranking import EngagementRankingModel

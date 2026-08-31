@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.ml.config import WHISPER_MODEL_NAME
 from src.ml.features import audio as audio_mod

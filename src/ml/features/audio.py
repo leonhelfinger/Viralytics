@@ -240,6 +240,16 @@ def transcribe_audio_whisper(wav_path: Path) -> dict[str, Any]:
         }
     except Exception as exc:
         logging.warning("Whisper transcription failed for %s: %s", wav_path, exc)
+        duration = 0.0
+        try:
+            with wave.open(str(wav_path), "rb") as wf:
+                frames = wf.getnframes()
+                rate = wf.getframerate()
+                if rate > 0:
+                    duration = frames / float(rate)
+        except Exception:
+            pass
+
         return {
             "transcript": "",
             "words": [],
@@ -249,7 +259,7 @@ def transcribe_audio_whisper(wav_path: Path) -> dict[str, Any]:
             "has_transcript": 0.0,
             "speech_fraction": 0.0,
             "language": "en",
-            "audio_duration_s": 0.0,
+            "audio_duration_s": float(duration),
         }
 
 

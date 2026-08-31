@@ -382,7 +382,7 @@ with tab2:
             )
         with v4:
             st.markdown(
-                f"""
+                """
             <div class="bento-card">
                 <div class="subhead">Variance (R²)</div>
                 <div class="metric-value">19.36%</div>

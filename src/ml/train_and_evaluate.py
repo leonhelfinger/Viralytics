@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
 import pandas as pd
 
 from src.ml.config import ensure_ml_directories

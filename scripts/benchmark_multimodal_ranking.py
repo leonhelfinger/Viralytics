@@ -10,11 +10,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.ml.config import MODELS_DIR, ensure_ml_directories
 from src.ml.evaluation.backtesting import chronological_split_3way
 from src.ml.evaluation.metrics import evaluate_predictions
 from src.ml.features.audio import extract_audio_features
-from src.ml.features.pipeline import MultimodalFeatureExtractor, VideoFileResolver
+from src.ml.features.pipeline import VideoFileResolver
 from src.ml.features.text_meta import extract_text_meta_features
 from src.ml.features.visual import extract_visual_features
 from src.ml.models.ranking import EngagementRankingModel

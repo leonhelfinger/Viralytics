@@ -9,7 +9,6 @@ import pytest
 from src.ml.targets.metrics import (
     compute_engagement_rate,
     compute_retention_proxy,
-    compute_virality_score,
 )
 from src.ml.targets.normalization import (
     apply_target_normalization,
@@ -17,8 +16,6 @@ from src.ml.targets.normalization import (
     fit_apply_targets,
     fit_target_normalization,
     log_transform_series,
-    percentile_rank_target,
-    z_score_by_group,
 )
 
 
