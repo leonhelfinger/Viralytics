@@ -73,7 +73,7 @@ raw funnel CSV  ->  clean/dedupe  ->  posts_clean.parquet (13,142 rows)
               ┌─────────────────────────┼──────────────────────────┐
               ▼                         ▼                          ▼
       video pipeline              cloud extraction           label engineering
-      (yt-dlp → 480p → GCS,       (CLIP ViT-B/32 +            (engagement rate,
+      (yt-dlp -> 480p -> GCS,       (CLIP ViT-B/32 +            (engagement rate,
       manifests with real         Whisper base, 12,718        z-score per platform
       published_at)               videos, idempotent          and page, leak-free)
               │                         │                          │
