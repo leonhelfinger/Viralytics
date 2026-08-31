@@ -14,7 +14,6 @@ from pathlib import Path
 import tempfile
 import time
 from typing import Any
-import numpy as np
 import pandas as pd
 
 from src.video.download import media_id_from_url

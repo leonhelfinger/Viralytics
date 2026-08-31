@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.ml.features.pca import CLIPPCATransformer
 from src.ml.inference.predictor import MinionsOSPredictor

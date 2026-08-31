@@ -11,20 +11,14 @@ import argparse
 import io
 import json
 import logging
-import os
 from pathlib import Path
 import tempfile
 import time
 from typing import Any
-import numpy as np
 import pandas as pd
 
 from src.ml.config import (
     FEATURES_DIR,
-    KEYFRAME_FPS,
-    HOOK_FPS,
-    HOOK_DURATION_SEC,
-    MAX_VIDEO_FRAMES,
     ensure_ml_directories,
 )
 from src.ml.features.pipeline import MultimodalFeatureExtractor

@@ -12,7 +12,6 @@ from src.ml.evaluation.metrics import (
     evaluate_predictions,
     mae,
     ndcg_at_k,
-    r2_score_metric,
     rmse,
     spearman_rho,
 )

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.ml.feedback.drift import (
     PredictionDriftMonitor,
@@ -12,7 +11,6 @@ from src.ml.feedback.drift import (
     check_retraining_trigger,
     compute_psi,
     compute_psi_from_baseline,
-    detect_feature_drift,
 )
 from src.ml.feedback.tracker import PerformanceTracker, PredictionLogger
 

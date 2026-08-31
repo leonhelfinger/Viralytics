@@ -1,7 +1,6 @@
 """Unit tests for feature shard operations and quarterly cohort assignment."""
 
 import pandas as pd
-import pytest
 
 from src.ml.models.trainer import _build_cohort_id
 
