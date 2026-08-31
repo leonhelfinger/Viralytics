@@ -152,6 +152,8 @@ class BaseExtractor(ABC):
             outtmpl=str(platform_dir / f"{media.post_id}.%(ext)s"),
             quiet=False,
         )
+        if overwrite:
+            opts["overwrites"] = True
 
         delay = video_request_delay()
         if delay:

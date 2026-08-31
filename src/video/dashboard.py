@@ -173,7 +173,7 @@ def fetch_data():
     recent = [o.replace("videos/", "") for o in sorted(objs, reverse=True) if o.endswith(".mp4")][:5]
     return counts, objs, recent
 
-counts, all_objs, recent_files = fetch_data()
+counts, _, recent_files = fetch_data()
 
 now = time.time()
 current_meta = counts["facebook"] + counts["instagram"]

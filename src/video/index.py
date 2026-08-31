@@ -37,7 +37,39 @@ INDEX_SCHEMA = [
 ]
 
 # Highest shard sequence ever written for a run id. Used to pick unique names.
+# Note: this is in-process state only; a crashed/restarted run with the same
+# run_id resumes from the highest sequence already present in GCS (see
+# _next_shard_seq) so existing shards are never silently overwritten.
 _shard_counter = {}
+
+
+def _next_shard_seq(bucket: str, run_id: str) -> int:
+    """Return the next free shard sequence for ``run_id``.
+
+    Prefers the in-process counter; if the run is new to this process, scans
+    GCS for the highest ``index_shard_<run_id>_<seq>`` already written so a
+    restarted run continues numbering instead of colliding with (and being
+    silently dropped by) previously uploaded shards.
+    """
+    if run_id in _shard_counter:
+        _shard_counter[run_id] += 1
+        return _shard_counter[run_id]
+
+    seq = 0
+    try:
+        c = _client()
+        prefix = f"manifests/index_shard_{run_id}_"
+        for b in c.bucket(bucket).list_blobs(prefix=prefix):
+            name = b.name
+            if name.startswith(prefix) and name.endswith(".parquet"):
+                tail = name[len(prefix):-len(".parquet")]
+                if tail.isdigit():
+                    seq = max(seq, int(tail))
+    except Exception:
+        pass  # fall back to 1; worst case a stale duplicate gets skipped
+    _shard_counter[run_id] = seq
+    _shard_counter[run_id] += 1
+    return _shard_counter[run_id]
 
 
 def _normalise_df(records: list[dict]) -> pd.DataFrame:
@@ -67,9 +99,8 @@ def append_index_shard(
     if not records:
         return None
     df = _normalise_df(records)
-    # pick the next sequence number for this run
-    seq = _shard_counter.get(run_id, 0) + 1
-    _shard_counter[run_id] = seq
+    # pick the next sequence number for this run (resumes after a restart)
+    seq = _next_shard_seq(bucket, run_id)
     obj = f"manifests/index_shard_{run_id}_{seq:06d}.parquet"
 
     staging = Path(staging_dir or video_output_dir()).expanduser().resolve() / "manifests"

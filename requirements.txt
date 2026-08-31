@@ -15,6 +15,8 @@ google-cloud-storage
 
 # ML & NLP
 torch
+torchvision
+transformers
 google-genai
 openai-whisper
 xgboost
@@ -23,6 +25,7 @@ scikit-learn
 # UI & Visualization
 streamlit
 plotly
+matplotlib
 
 # Dev Tools
 python-dotenv

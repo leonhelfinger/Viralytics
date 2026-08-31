@@ -1,0 +1,6 @@
+steps:
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['build', '-t', 'asia-southeast2-docker.pkg.dev/le-wagon-2303/sm-optimizer-repo/feature-extractor:latest', '-f', 'src/ml/cloud/Dockerfile', '.']
+images:
+- 'asia-southeast2-docker.pkg.dev/le-wagon-2303/sm-optimizer-repo/feature-extractor:latest'
+timeout: '1800s'

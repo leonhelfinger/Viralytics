@@ -1,0 +1,22 @@
+.git/
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Local data & videos (never upload 38.5 GB to Cloud Build)
+data/videos/
+data/raw/
+data/processed/
+data/ml/features/
+data/ml/evaluation/
+*.mp4
+*.m4a
+*.parquet
+*.csv
+*.joblib
+*.npz
+
+# Logs
+*.log

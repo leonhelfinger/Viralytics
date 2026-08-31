@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 import urllib.request
@@ -74,7 +73,7 @@ def send_lark(webhook_url: str, title: str, text: str) -> bool:
                     "elements": [
                         {
                             "tag": "plain_text",
-                            "content": f"Updated at {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")}",
+                            "content": f"Updated at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
                         }
                     ],
                 },
@@ -132,8 +131,8 @@ def format_status_report(
 
     text_msg = (
         f"🚀 <b>Social Media Optimizer — Scraper Progress</b>\n\n"
-        f"🔵 <b>Facebook</b>: <code>{fb:,} / {TOTAL_TARGETS["facebook"]:,}</code> ({fb_pct:.1f}%)\n"
-        f"🟣 <b>Instagram</b>: <code>{ig:,} / {TOTAL_TARGETS["instagram"]:,}</code> ({ig_pct:.1f}%)\n"
+        f"🔵 <b>Facebook</b>: <code>{fb:,} / {TOTAL_TARGETS['facebook']:,}</code> ({fb_pct:.1f}%)\n"
+        f"🟣 <b>Instagram</b>: <code>{ig:,} / {TOTAL_TARGETS['instagram']:,}</code> ({ig_pct:.1f}%)\n"
         f"📊 <b>Total Meta</b>: <code>{meta_now:,} / {meta_target:,}</code> ({meta_pct:.1f}%)\n"
         f"🎵 TikTok: {tt:,} | 🔴 YouTube: {yt:,}\n\n"
         f"⚡ <b>Speed</b>: <b>{vpm:.1f} videos/min</b> (~{int(vph)} / hour)\n"
@@ -143,8 +142,8 @@ def format_status_report(
     )
 
     lark_md = (
-        f"**🔵 Facebook**: `{fb:,} / {TOTAL_TARGETS["facebook"]:,}` ({fb_pct:.1f}%)\n"
-        f"**🟣 Instagram**: `{ig:,} / {TOTAL_TARGETS["instagram"]:,}` ({ig_pct:.1f}%)\n"
+        f"**🔵 Facebook**: `{fb:,} / {TOTAL_TARGETS['facebook']:,}` ({fb_pct:.1f}%)\n"
+        f"**🟣 Instagram**: `{ig:,} / {TOTAL_TARGETS['instagram']:,}` ({ig_pct:.1f}%)\n"
         f"**📊 Total Meta (IG+FB)**: `{meta_now:,} / {meta_target:,}` ({meta_pct:.1f}%)\n\n"
         f"⚡ **Speed**: `{vpm:.1f} videos/min` (~{int(vph)} videos/h)\n"
         f"⏳ **ETA**: **{eta_str}**\n"
@@ -202,7 +201,7 @@ def monitor_loop(
                 "youtube": sum(1 for o in objs if "videos/youtube/" in o),
             }
             msg_html, msg_lark = format_status_report(counts, start_counts, start_time)
-            print(f"[{datetime.now().strftime("%H:%M:%S")}] FB: {counts["facebook"]} | IG: {counts["instagram"]}")
+            print(f"[{datetime.now().strftime('%H:%M:%S')}] FB: {counts['facebook']} | IG: {counts['instagram']}")
 
             if telegram_token and telegram_chat_id:
                 send_telegram(telegram_token, telegram_chat_id, msg_html)

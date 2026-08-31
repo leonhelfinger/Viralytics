@@ -104,12 +104,15 @@ def _gcs_object_name(post_id: str, platform: str) -> str:
 
 def _manifest_object_name() -> str:
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"manifests/video_manifest_{ts}.parquet"
+    # Microsecond suffix avoids name collisions between consecutive runs within
+    # the same second (upload_file's skip-if-exists would otherwise drop the
+    # second manifest silently).
+    return f"manifests/video_manifest_{ts}_{datetime.now(timezone.utc).strftime('%f')}.parquet"
 
 
 def _status_object_name() -> str:
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"manifests/video_status_failed_{ts}.parquet"
+    return f"manifests/video_status_failed_{ts}_{datetime.now(timezone.utc).strftime('%f')}.parquet"
 
 
 def _process_one(
@@ -150,7 +153,7 @@ def _process_one(
         "transcode_args": None,
     }
 
-    if not url:
+    if pd.isna(url) or str(url or "").strip() == "":
         rec["error"] = "missing url"
         return rec
 
@@ -335,13 +338,17 @@ def run_pipeline(
     pending: list[dict] = []       # incrementally flushed to index shards
 
     # Single batch call to GCS to discover all existing videos instantly
-    existing_objects: set[str] = set()
+    # NOTE: on failure we fall back to ``None`` (not an empty set) so that
+    # ``_process_one`` performs a per-item ``object_exists`` check; an empty
+    # set would silently re-process the whole corpus.
+    existing_objects: set[str] | None = set()
     if not dry_run and skip_existing:
         prefix = f"{video_gcs_prefix().strip('/')}/"
         try:
             existing_objects = list_existing_objects(bucket, prefix=prefix)
         except Exception as exc:
             print(f"[video] Note: could not pre-list GCS objects ({exc}); falling back to per-item check")
+            existing_objects = None
 
     rows_to_process: list[dict] = []
 
@@ -353,7 +360,7 @@ def run_pipeline(
         post_id = media_id_from_url(str(url or ""), platform=platform_name)
         obj = _gcs_object_name(post_id, platform_name)
 
-        if not dry_run and skip_existing and obj in existing_objects:
+        if not dry_run and skip_existing and existing_objects is not None and obj in existing_objects:
             rec = {
                 "platform": platform_name,
                 "post_id": post_id,

@@ -20,7 +20,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from utils.config import gcp_project_id, gcs_processed_bucket
+from utils.config import gcs_processed_bucket
 
 
 def sha256_file(path: str | Path, chunk_size: int = 1 << 20) -> str:
@@ -72,7 +72,7 @@ def _client():
     return storage.Client()
 
 
-def object_exists(bucket: str, object_name: str, *, project_id: str | None = None) -> bool:
+def object_exists(bucket: str, object_name: str) -> bool:
     """Return True if ``gs://bucket/object_name`` already exists."""
     if library_available():
         try:
@@ -94,8 +94,6 @@ def object_exists(bucket: str, object_name: str, *, project_id: str | None = Non
 def list_existing_objects(
     bucket: str,
     prefix: str = "",
-    *,
-    project_id: str | None = None,
 ) -> set[str]:
     """Return a set of object names that exist in GCS under ``prefix``.
 
@@ -109,7 +107,6 @@ def list_existing_objects(
         except Exception:
             pass  # fall back to gsutil
 
-    project_id = project_id or gcp_project_id()
     clean_prefix = prefix.strip("/")
     pattern = f"gs://{bucket}/{clean_prefix}/**" if clean_prefix else f"gs://{bucket}/**"
     try:
@@ -180,12 +177,11 @@ def _upload_via_gsutil(
     dry_run: bool,
 ) -> bool:
     """Upload a single file using the ``gsutil`` CLI (fallback)."""
-    project_id = gcp_project_id()
     uri = f"gs://{bucket}/{object_name}"
     if dry_run:
         print(f"[gcs][dry-run] would upload {local} -> {uri}")
         return True
-    if skip_if_exists and object_exists(bucket, object_name, project_id=project_id):
+    if skip_if_exists and object_exists(bucket, object_name):
         print(f"[gcs] already exists, skipping: {uri}")
         return True
 

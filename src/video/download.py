@@ -13,11 +13,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from src.video.extractors import EXTRACTORS, MediaResolutionError, ResolvedMedia
-from src.video.extractors.base import build_ydl_opts, build_ydl_opts as _build_ydl_opts
+from src.video.extractors.base import build_ydl_opts as _build_ydl_opts
 
 # All platforms automated and supported
 SUPPORTED_EXTRACTORS = set(EXTRACTORS.keys())
-PLANNED_EXTRACTORS: set[str] = set()
 
 PLATFORM_CODE_MAP = {
     "YT": "youtube",
