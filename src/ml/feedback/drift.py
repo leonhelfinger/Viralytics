@@ -239,6 +239,8 @@ class PredictionDriftMonitor:
         self._feature_names: list[str] = []
         self._recent: deque[np.ndarray] = deque(maxlen=window_size)
         self._lock = threading.Lock()
+        self._cached_feature_names: list[str] | None = None
+        self._cached_indices: np.ndarray | None = None
         if baseline_path:
             self.load_baseline(baseline_path)
 
@@ -246,6 +248,8 @@ class PredictionDriftMonitor:
         with open(path, encoding="utf-8") as f:
             self.baseline = json.load(f)
         self._feature_names = list(self.baseline.keys())
+        self._cached_feature_names = None
+        self._cached_indices = None
 
     @property
     def is_ready(self) -> bool:
@@ -255,17 +259,23 @@ class PredictionDriftMonitor:
         """Record one prediction's feature vector (kept aligned to feature names)."""
         if not self.baseline:
             return
-        name_to_idx = {n: i for i, n in enumerate(feature_names)}
-        vals = []
-        for feat in self._feature_names:
-            idx = name_to_idx.get(feat)
-            if idx is None:
-                vals.append(np.nan)
-            else:
-                v = feature_vector[idx]
-                vals.append(float(v) if not (isinstance(v, float) and np.isnan(v)) else np.nan)
+
+        # Perf: Cache index map for identical feature_names schemas across requests,
+        # avoiding per-request dict construction and Python string loop overhead.
+        # Lock protects shared cache and rolling window in thread-safe serving contexts.
         with self._lock:
-            self._recent.append(np.asarray(vals, dtype=np.float64))
+            if self._cached_feature_names != feature_names:
+                name_to_idx = {n: i for i, n in enumerate(feature_names)}
+                self._cached_indices = np.array([name_to_idx.get(f, -1) for f in self._feature_names], dtype=np.int64)
+                self._cached_feature_names = list(feature_names)
+            indices = self._cached_indices
+
+            valid_mask = indices >= 0
+            vals = np.full(len(self._feature_names), np.nan, dtype=np.float64)
+            if valid_mask.any():
+                vals[valid_mask] = np.asarray(feature_vector, dtype=np.float64)[indices[valid_mask]]
+
+            self._recent.append(vals)
 
     def status(self, psi_threshold: float = PSI_DRIFT_THRESHOLD, min_samples: int = 100) -> dict[str, Any]:
         """Return current drift status vs. the baseline.
