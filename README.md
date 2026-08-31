@@ -68,7 +68,7 @@ deploy/serving/       Cloud Run serving image
 ## Pipeline overview
 
 ```
-raw funnel CSV  →  clean/dedupe  →  posts_clean.parquet (13,142 rows)
+raw funnel CSV  ->  clean/dedupe  ->  posts_clean.parquet (13,142 rows)
                                         │
               ┌─────────────────────────┼──────────────────────────┐
               ▼                         ▼                          ▼
