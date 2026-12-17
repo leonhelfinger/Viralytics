@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.ml.config import LOG_EPSILON, MIN_VIEWS_THRESHOLD
+from src.ml.config import LOG_EPSILON
 from src.ml.targets.metrics import (
     compute_retention_proxy,
     compute_virality_score,
@@ -268,7 +268,6 @@ def fit_apply_targets(
 
 def build_target_dataframe(
     df: pd.DataFrame,
-    min_views: int = MIN_VIEWS_THRESHOLD,
     normalize: bool = True,
     normalization_ref: dict[str, Any] | None = None,
 ) -> pd.DataFrame:

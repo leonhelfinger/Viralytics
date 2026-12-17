@@ -13,8 +13,7 @@ data/
 ├── videos/              # downloaded source videos
 ├── ml/features/         # feature matrices and shards
 ├── ml/models/           # trained model artifacts
-├── ml/evaluation/       # reports and drift baselines
-└── ml/feedback/         # prediction/performance logs
+└── ml/evaluation/       # reports and drift baselines
 ```
 
 Configure alternative paths with `RAW_DATA_PATH`, `CLEAN_DATA_PATH`, and the

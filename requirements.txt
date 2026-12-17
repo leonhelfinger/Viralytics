@@ -7,7 +7,6 @@
 yt-dlp
 opencv-python-headless
 pandas
-polars
 pyarrow
 
 # GCS uploads
@@ -25,11 +24,6 @@ google-genai
 openai-whisper
 xgboost
 scikit-learn
-
-# UI and visualization
-streamlit
-plotly
-matplotlib
 
 # Environment configuration
 python-dotenv

@@ -1,4 +1,4 @@
-"""Tests for Active Learning, Performance Tracking, and Drift Detection (Phase 6)."""
+"""Tests for drift detection and retraining-trigger utilities."""
 
 from __future__ import annotations
 
@@ -12,39 +12,6 @@ from src.ml.feedback.drift import (
     compute_psi,
     compute_psi_from_baseline,
 )
-from src.ml.feedback.tracker import PerformanceTracker, PredictionLogger
-
-
-def test_prediction_logger_and_tracker_reconciliation(tmp_path):
-    logger = PredictionLogger(feedback_dir=tmp_path)
-    tracker = PerformanceTracker(feedback_dir=tmp_path)
-
-    # 1. Log prediction
-    logger.log_prediction(
-        post_id="post_123",
-        platform="TT",
-        predicted_zscore=1.25,
-        predicted_percentile=88.5,
-        caption="Try of the year!",
-    )
-
-    # 2. Record 24h actual performance
-    tracker.record_actuals(
-        post_id="post_123",
-        platform="TT",
-        window_hours=24,
-        views=25000,
-        likes=2000,
-        comments=150,
-        shares=100,
-    )
-
-    # 3. Reconcile
-    reconciled = tracker.reconcile_feedback()
-    assert len(reconciled) == 1
-    assert "actual_engagement_rate" in reconciled.columns
-    assert "residual" in reconciled.columns
-    assert "absolute_error" in reconciled.columns
 
 
 def test_compute_psi_identical_vs_shifted():

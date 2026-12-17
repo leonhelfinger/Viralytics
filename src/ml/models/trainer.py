@@ -350,39 +350,3 @@ class ViralyticsTrainer:
             }
 
         return platform_results
-
-    def train_all(
-        self,
-        posts_df: pd.DataFrame,
-        video_dir: Path | str | None = None,
-        target_col: str = "target_er_zscore",
-        model_type: str = "scoring",
-        time_decay_weight: bool = False,
-        df_features: pd.DataFrame | None = None,
-    ) -> dict[str, Any]:
-        """Train both pooled model and all platform-specific models."""
-        df_targets = build_target_dataframe(posts_df, normalize=False)
-        if df_features is None:
-            df_features = self.feature_extractor.extract_dataframe(df_targets, video_dir=video_dir)
-
-        pooled = self.train_pipeline(
-            posts_df,
-            video_dir=video_dir,
-            target_col=target_col,
-            model_type=model_type,
-            time_decay_weight=time_decay_weight,
-            df_features=df_features,
-        )
-        platforms = self.train_platform_models(
-            posts_df,
-            video_dir=video_dir,
-            target_col=target_col,
-            model_type=model_type,
-            time_decay_weight=time_decay_weight,
-            df_features=df_features,
-        )
-        return {
-            "pooled": pooled,
-            "platforms": platforms,
-            "df_features": df_features,
-        }

@@ -291,11 +291,6 @@ class PredictionDriftMonitor:
         self._cached_feature_names = None
         self._cached_indices = None
 
-    @property
-    def is_ready(self) -> bool:
-        """Return whether a drift baseline has been loaded."""
-        return bool(self.baseline)
-
     def record(self, feature_names: list[str], feature_vector: np.ndarray) -> None:
         """Record one prediction's feature vector (kept aligned to feature names)."""
         if not self.baseline:

@@ -9,7 +9,6 @@ ML_DATA_DIR = PROJECT_ROOT / "data" / "ml"
 FEATURES_DIR = ML_DATA_DIR / "features"
 MODELS_DIR = ML_DATA_DIR / "models"
 EVALUATION_DIR = ML_DATA_DIR / "evaluation"
-FEEDBACK_DIR = ML_DATA_DIR / "feedback"
 
 # Feature Extraction & Versioning
 FEATURE_VERSION: str = "v3.0_clip_whisper"
@@ -35,7 +34,6 @@ MAX_VIDEO_FRAMES: int = 60
 
 # Target Engineering & Normalization Defaults
 PLATFORMS: list[str] = ["YT", "TT", "IG", "FB"]
-MIN_VIEWS_THRESHOLD: int = 10
 LOG_EPSILON: float = 1.0
 
 # Validation & Backtesting (80/10/10 Chronological Split)
@@ -51,5 +49,5 @@ KS_ALPHA: float = 0.05
 
 def ensure_ml_directories() -> None:
     """Ensure all required ML directories exist on disk."""
-    for d in [ML_DATA_DIR, FEATURES_DIR, MODELS_DIR, EVALUATION_DIR, FEEDBACK_DIR]:
+    for d in [ML_DATA_DIR, FEATURES_DIR, MODELS_DIR, EVALUATION_DIR]:
         d.mkdir(parents=True, exist_ok=True)

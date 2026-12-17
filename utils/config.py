@@ -16,9 +16,6 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env", override=False)
 
-_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
-_FALSE_VALUES = frozenset({"0", "false", "no", "off"})
-
 
 def _missing(name: str) -> None:
     raise RuntimeError(
@@ -78,26 +75,6 @@ def get_float_env(name: str, default: float | None = None) -> float:
         ) from exc
 
 
-def get_bool_env(name: str, default: bool = False) -> bool:
-    """Return an environment variable parsed as a boolean.
-
-    Unknown values are rejected instead of being silently interpreted as
-    ``False``, which avoids accidentally disabling a security control.
-    """
-    raw_value = os.getenv(name)
-    if raw_value is None or not raw_value.strip():
-        return default
-    value = raw_value.strip().lower()
-    if value in _TRUE_VALUES:
-        return True
-    if value in _FALSE_VALUES:
-        return False
-    raise ValueError(
-        f"Environment variable '{name}' must be a boolean "
-        f"(one of {sorted(_TRUE_VALUES | _FALSE_VALUES)}), got {raw_value!r}"
-    )
-
-
 def resolve_project_path(name: str, default: str | None = None) -> Path:
     """Return a path from the environment, resolved relative to the project root."""
     raw_path = get_env(name, default)
@@ -110,21 +87,6 @@ def resolve_project_path(name: str, default: str | None = None) -> Path:
 def gcp_project_id() -> str:
     """Return the Google Cloud project ID used by batch and storage commands."""
     return get_env("GCP_PROJECT_ID")
-
-
-def gcp_region() -> str:
-    """Return the Google Cloud region used by batch and storage commands."""
-    return get_env("GCP_REGION")
-
-
-def gcp_zone() -> str:
-    """Return the Google Cloud zone, defaulting to the first zone in the region."""
-    return get_env("GCP_ZONE", f"{gcp_region()}-a")
-
-
-def gcs_raw_bucket() -> str:
-    """Return the bucket that stores raw source data."""
-    return get_env("GCS_RAW_BUCKET")
 
 
 def gcs_processed_bucket() -> str:
@@ -205,14 +167,6 @@ def video_concurrency() -> int:
     value = get_int_env("VIDEO_CONCURRENCY", 1)
     if value < 1:
         raise ValueError("VIDEO_CONCURRENCY must be at least 1")
-    return value
-
-
-def video_retries() -> int:
-    """Return the number of retries allowed for a failed video download."""
-    value = get_int_env("VIDEO_RETRIES", 2)
-    if value < 0:
-        raise ValueError("VIDEO_RETRIES cannot be negative")
     return value
 
 

@@ -23,6 +23,9 @@ hardening phase.
 - Added Ruff configuration, a pinned CI dependency set, pytest markers, an API
   security test suite, GitHub Actions CI, README, MIT licence, contributing
   guide, and security policy.
+- Removed obsolete dashboards, one-off analysis/training scripts, unused modules
+  and helpers, and the internal `.jules` agent prompt; trimmed dependencies that
+  only those files used.
 
 ## 2026-08-31 — Production deployment
 

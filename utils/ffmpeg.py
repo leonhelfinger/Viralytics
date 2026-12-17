@@ -104,11 +104,6 @@ def build_480p_profile(
     ]
 
 
-# Back-compat: previously the module exposed a bare list; some callers/tests may
-# reference it. Keep it as the default H.264 profile.
-DEFAULT_PROFILE = build_480p_profile(codec="h264")
-
-
 @dataclass
 class TranscodeResult:
     output: Path

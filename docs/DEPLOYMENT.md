@@ -17,7 +17,6 @@ mode-600 environment-variables file.
 | `REGION` / `GCP_REGION` | deploy yes | Cloud Run and Artifact Registry region |
 | `MINIONS_API_KEY` | API yes | At least 16 characters; generate with `secrets.token_urlsafe(32)` |
 | `GCS_PROCESSED_BUCKET` | pipeline yes | Bucket containing videos and feature shards |
-| `GCS_RAW_BUCKET` | ingestion yes | Bucket for raw source data |
 | `MINIONS_ALLOWED_VIDEO_BUCKETS` | optional | Comma-separated allowlist; defaults to `GCS_PROCESSED_BUCKET` |
 | `MINIONS_CORS_ORIGINS` | optional | Comma-separated exact origins; empty means no CORS headers |
 | `MINIONS_MAX_REQUEST_BYTES` | optional | JSON body limit; default 1,000,000 |
@@ -190,8 +189,6 @@ roadmap item.
 ## Remaining operational work
 
 - Persist drift-window state across instances.
-- Replace the local prototype dashboard's illustrative metrics with real
-  evaluation/API data or remove it from the production path.
 - Lock the full runtime dependency stack and pin container images by digest.
 - Add gateway-level rate limiting, audit logging, and per-client credentials
   before offering the API as a multi-tenant service.

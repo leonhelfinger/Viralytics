@@ -23,20 +23,15 @@ def test_get_env_trims_and_uses_explicit_defaults(monkeypatch: pytest.MonkeyPatc
 def test_typed_getters_reject_malformed_values(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MINONSLM_INT", "42")
     monkeypatch.setenv("MINONSLM_FLOAT", "0.25")
-    monkeypatch.setenv("MINONSLM_BOOL", "yes")
     assert config.get_int_env("MINONSLM_INT") == 42
     assert config.get_float_env("MINONSLM_FLOAT") == 0.25
-    assert config.get_bool_env("MINONSLM_BOOL") is True
 
     monkeypatch.setenv("MINONSLM_INT", "not-an-int")
     monkeypatch.setenv("MINONSLM_FLOAT", "not-a-float")
-    monkeypatch.setenv("MINONSLM_BOOL", "sometimes")
     with pytest.raises(ValueError, match="MINONSLM_INT"):
         config.get_int_env("MINONSLM_INT")
     with pytest.raises(ValueError, match="MINONSLM_FLOAT"):
         config.get_float_env("MINONSLM_FLOAT")
-    with pytest.raises(ValueError, match="MINONSLM_BOOL"):
-        config.get_bool_env("MINONSLM_BOOL")
 
 
 def test_service_account_path_uses_standard_environment_precedence(
@@ -74,7 +69,6 @@ def test_cloud_settings_are_required_instead_of_using_org_defaults(
         ("VIDEO_TARGET_HEIGHT", "0"),
         ("VIDEO_CRF", "52"),
         ("VIDEO_CONCURRENCY", "0"),
-        ("VIDEO_RETRIES", "-1"),
         ("VIDEO_REQUEST_DELAY", "-0.1"),
     ],
 )
@@ -88,7 +82,6 @@ def test_invalid_video_settings_fail_early(
         "VIDEO_TARGET_HEIGHT": config.video_target_height,
         "VIDEO_CRF": config.video_crf,
         "VIDEO_CONCURRENCY": config.video_concurrency,
-        "VIDEO_RETRIES": config.video_retries,
         "VIDEO_REQUEST_DELAY": config.video_request_delay,
     }[variable]
     with pytest.raises(ValueError, match=variable):

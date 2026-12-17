@@ -86,13 +86,13 @@ The main runtime components are:
 ```text
 src/
   ingestion/         Dataset cleaning, validation, summaries
-  video/             Download, transcode, manifests, upload, dashboards
+  video/             Download, transcode, manifests, upload
   ml/
     features/        Visual, audio, text, PCA, feature pipeline
-    models/          Scoring, ranking, fusion, trainer, recommendations
+    models/          Scoring, ranking, trainer, recommendations
     targets/         Target engineering and leakage-free normalisation
     evaluation/      Chronological backtests and walk-forward validation
-    feedback/        Drift detection and performance tracking
+    feedback/        Drift detection
     inference/       Predictor, hardened HTTP API, CLI
     cloud/           Cloud Run batch extraction
 utils/               Typed environment configuration and GCS/ffmpeg helpers
@@ -101,7 +101,7 @@ tests/               Unit tests and marked integration checks
 docs/                Modelling, evaluation, deployment, and team guides
 notebooks/           Sanitised exploratory analysis (not part of the pipeline)
 deploy/serving/      Inference container definition
-.github/             CI and dependency-update automation
+.github/             CI workflow
 ```
 
 ## Installation
@@ -150,8 +150,8 @@ Important settings:
 
 | Variable | Purpose |
 |---|---|
-| `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_ZONE` | Google Cloud project and location |
-| `GCS_RAW_BUCKET`, `GCS_PROCESSED_BUCKET` | GCS buckets used by the pipeline |
+| `GCP_PROJECT_ID`, `GCP_REGION` | Google Cloud project and location |
+| `GCS_PROCESSED_BUCKET` | GCS bucket used by the pipeline |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Optional local service-account path; prefer ADC |
 | `GEMINI_API_KEY` | Optional key for LLM-assisted recommendations |
 | `MINIONS_API_KEY` | **Required** for the inference API |
@@ -336,8 +336,6 @@ to `main`, with read-only repository permissions. See
 
 ## Roadmap
 
-- Wire the local operations dashboard to real API/evaluation data and remove
-  hard-coded prototype metrics.
 - Persist drift-window state across Cloud Run instances.
 - Publish a versioned dataset/model card and reproducible evaluation bundle
   where data licences permit.
@@ -364,8 +362,6 @@ artifacts. Clear notebook outputs and run a secret scan before every push.
 - The reference dataset and trained artifacts are private; a fresh clone can
   exercise the pipeline and synthetic smoke-test path but not reproduce the
   published metrics.
-- The operations dashboard is a local, unauthenticated prototype and is not a
-  production surface.
 - The API uses one shared static key and has no built-in per-client rate
   limiting. Use infrastructure controls if it becomes a multi-tenant service.
 
