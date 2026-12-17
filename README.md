@@ -51,8 +51,9 @@ API. It is a **prioritisation tool**, not a guarantee of virality.
   of predictions, served at `/api/v1/drift`.
 - **Batch pipeline** — GCS-backed video ingestion, transcode, upload manifests,
   feature extraction, retraining, and Cloud Run deployment scripts.
-- **Reproducible quality gate** — pinned minimal test dependencies, Ruff,
-  pytest, Dependabot, and a read-only-token GitHub Actions workflow.
+- **Reproducible quality gate** — pinned minimal test dependencies, Ruff, pytest,
+  and a read-only-token GitHub Actions workflow. Secret scanning, push
+  protection, and Dependabot security alerts are enabled.
 
 ## Architecture
 

@@ -80,7 +80,9 @@ publication.
 - CI installs the pinned minimal set in `requirements-ci.txt` and runs with
   read-only repository permissions.
 - GitHub Actions are pinned to immutable commit SHAs.
-- Dependabot proposes updates to Python packages and Actions.
+- Dependabot security alerts and automatic security updates are enabled.
+  Routine Dependabot version-update PRs are not scheduled; dependency upgrades
+  are reviewed deliberately.
 - The full runtime dependency set in `requirements.txt` is not fully locked,
   and the container base tag can move. Pin and scan images before a production
   release (for example with `pip-audit` and image scanning).

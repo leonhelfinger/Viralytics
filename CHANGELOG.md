@@ -21,8 +21,8 @@ hardening phase.
   duration, pinned CLIP revision, safe PyTorch state loading, and a non-security
   MD5 hash declaration.
 - Added Ruff configuration, a pinned CI dependency set, pytest markers, an API
-  security test suite, GitHub Actions CI, Dependabot, README, MIT licence,
-  contributing guide, and security policy.
+  security test suite, GitHub Actions CI, README, MIT licence, contributing
+  guide, and security policy.
 
 ## 2026-08-31 — Production deployment
 
