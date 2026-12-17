@@ -18,16 +18,46 @@ from src.ml.config import KS_ALPHA, PSI_DRIFT_THRESHOLD
 # columns are deliberately excluded (drift in a single CLIP dimension is not
 # actionable); these 40 scalars are the ones a human can read and act on.
 DRIFT_MONITOR_FEATURES = [
-    "hook_motion_score", "hook_visual_intensity", "scene_cut_count",
-    "avg_brightness", "avg_contrast", "frame_count_sampled", "duration_s",
-    "has_audio", "has_speech_hook", "has_transcript", "transcript_word_count",
-    "wpm", "speech_fraction", "rms_energy_mean", "rms_energy_std",
-    "hook_rms_energy", "audio_dynamics_db", "audio_duration_s",
-    "char_count", "word_count", "sentence_count", "emoji_count", "hashtag_count",
-    "mention_count", "url_count", "question_mark_count", "exclamation_count",
-    "has_cta_flag", "uppercase_ratio", "readability_fog", "sentiment_score",
-    "is_weekend", "hour_sin", "hour_cos", "day_of_week_sin", "day_of_week_cos",
-    "platform_fb", "platform_ig", "platform_tt", "platform_yt",
+    "hook_motion_score",
+    "hook_visual_intensity",
+    "scene_cut_count",
+    "avg_brightness",
+    "avg_contrast",
+    "frame_count_sampled",
+    "duration_s",
+    "has_audio",
+    "has_speech_hook",
+    "has_transcript",
+    "transcript_word_count",
+    "wpm",
+    "speech_fraction",
+    "rms_energy_mean",
+    "rms_energy_std",
+    "hook_rms_energy",
+    "audio_dynamics_db",
+    "audio_duration_s",
+    "char_count",
+    "word_count",
+    "sentence_count",
+    "emoji_count",
+    "hashtag_count",
+    "mention_count",
+    "url_count",
+    "question_mark_count",
+    "exclamation_count",
+    "has_cta_flag",
+    "uppercase_ratio",
+    "readability_fog",
+    "sentiment_score",
+    "is_weekend",
+    "hour_sin",
+    "hour_cos",
+    "day_of_week_sin",
+    "day_of_week_cos",
+    "platform_fb",
+    "platform_ig",
+    "platform_tt",
+    "platform_yt",
 ]
 
 
@@ -87,8 +117,7 @@ def detect_feature_drift(
 ) -> dict[str, Any]:
     """Detect distribution shifts across multimodal features using PSI and Kolmogorov-Smirnov tests."""
     numeric_cols = features or [
-        c for c in baseline_df.select_dtypes(include=[np.number]).columns
-        if c in current_df.columns
+        c for c in baseline_df.select_dtypes(include=[np.number]).columns if c in current_df.columns
     ]
 
     drift_report = {}
@@ -137,17 +166,25 @@ def check_retraining_trigger(
     # 1. Feature Drift Check
     feature_drift = detect_feature_drift(baseline_df, current_df, psi_threshold=psi_threshold)
     if feature_drift["drifted_features_count"] > 0:
-        drift_pct = feature_drift["drifted_features_count"] / max(1, feature_drift["num_features_evaluated"])
+        drift_pct = feature_drift["drifted_features_count"] / max(
+            1, feature_drift["num_features_evaluated"]
+        )
         if drift_pct >= 0.20:
             reasons.append(
-                f"Severe feature drift detected in {feature_drift['drifted_features_count']} features ({drift_pct*100:.1f}%)."
+                f"Severe feature drift detected in {feature_drift['drifted_features_count']} features ({drift_pct * 100:.1f}%)."
             )
 
     # 2. Performance Degradation Check
-    if reconciliation_df is not None and not reconciliation_df.empty and "absolute_error" in reconciliation_df.columns:
+    if (
+        reconciliation_df is not None
+        and not reconciliation_df.empty
+        and "absolute_error" in reconciliation_df.columns
+    ):
         mean_mae = float(reconciliation_df["absolute_error"].mean())
         if mean_mae > max_mae_drift:
-            reasons.append(f"Inference MAE ({mean_mae:.3f}) exceeded error threshold ({max_mae_drift:.3f}).")
+            reasons.append(
+                f"Inference MAE ({mean_mae:.3f}) exceeded error threshold ({max_mae_drift:.3f})."
+            )
 
     retrain_required = len(reasons) > 0
     return {
@@ -157,7 +194,9 @@ def check_retraining_trigger(
     }
 
 
-def _psi_edges_and_expected(exp: np.ndarray, num_buckets: int) -> tuple[np.ndarray | None, np.ndarray | None]:
+def _psi_edges_and_expected(
+    exp: np.ndarray, num_buckets: int
+) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Precompute PSI bucket edges and expected proportions from a baseline array."""
     quantiles = np.linspace(0, 100, num_buckets + 1)
     edges = np.percentile(exp, quantiles).astype(np.float64)
@@ -245,6 +284,7 @@ class PredictionDriftMonitor:
             self.load_baseline(baseline_path)
 
     def load_baseline(self, path: str | Path) -> None:
+        """Load a JSON PSI baseline and invalidate cached feature indexing."""
         with open(path, encoding="utf-8") as f:
             self.baseline = json.load(f)
         self._feature_names = list(self.baseline.keys())
@@ -253,6 +293,7 @@ class PredictionDriftMonitor:
 
     @property
     def is_ready(self) -> bool:
+        """Return whether a drift baseline has been loaded."""
         return bool(self.baseline)
 
     def record(self, feature_names: list[str], feature_vector: np.ndarray) -> None:
@@ -266,7 +307,9 @@ class PredictionDriftMonitor:
         with self._lock:
             if self._cached_feature_names != feature_names:
                 name_to_idx = {n: i for i, n in enumerate(feature_names)}
-                self._cached_indices = np.array([name_to_idx.get(f, -1) for f in self._feature_names], dtype=np.int64)
+                self._cached_indices = np.array(
+                    [name_to_idx.get(f, -1) for f in self._feature_names], dtype=np.int64
+                )
                 self._cached_feature_names = list(feature_names)
             indices = self._cached_indices
 
@@ -277,7 +320,9 @@ class PredictionDriftMonitor:
 
             self._recent.append(vals)
 
-    def status(self, psi_threshold: float = PSI_DRIFT_THRESHOLD, min_samples: int = 100) -> dict[str, Any]:
+    def status(
+        self, psi_threshold: float = PSI_DRIFT_THRESHOLD, min_samples: int = 100
+    ) -> dict[str, Any]:
         """Return current drift status vs. the baseline.
 
         ``min_samples`` guards against noisy PSI on tiny windows: PSI variance
@@ -289,7 +334,11 @@ class PredictionDriftMonitor:
             if not self.baseline:
                 return {"available": False, "reason": "no baseline loaded", "samples": n}
             if n < min_samples:
-                return {"available": False, "reason": f"insufficient samples ({n} < {min_samples})", "samples": n}
+                return {
+                    "available": False,
+                    "reason": f"insufficient samples ({n} < {min_samples})",
+                    "samples": n,
+                }
 
             recent = np.vstack(list(self._recent))
             drifted: list[str] = []

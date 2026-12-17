@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -70,7 +71,9 @@ def chronological_split(
             "Returning the full dataset as both train and test would silently "
             "leak every row into both partitions."
         )
-    return sorted_df.iloc[:n_train].reset_index(drop=True), sorted_df.iloc[n_train:].reset_index(drop=True)
+    return sorted_df.iloc[:n_train].reset_index(drop=True), sorted_df.iloc[n_train:].reset_index(
+        drop=True
+    )
 
 
 def run_backtest(
@@ -91,7 +94,19 @@ def run_backtest(
 
     # 2. Chronological Split (merge df_features and df_targets to preserve strict row alignment)
     feature_cols = [c for c in df_features.columns if c not in ["url", "platform"]]
-    raw_target_cols = [c for c in ["year", "platform", "page", "views", "is_labeled", "target_er_log", "target_views_log"] if c in df_targets.columns]
+    raw_target_cols = [
+        c
+        for c in [
+            "year",
+            "platform",
+            "page",
+            "views",
+            "is_labeled",
+            "target_er_log",
+            "target_views_log",
+        ]
+        if c in df_targets.columns
+    ]
     df_merged = pd.concat(
         [
             df_features[feature_cols].reset_index(drop=True),
@@ -116,6 +131,7 @@ def run_backtest(
 
     # 3. Train Model
     from src.ml.models.scoring import EngagementScoringModel
+
     model = EngagementScoringModel()
     model.fit(X_train, y_train, feature_names=feature_cols)
 
@@ -153,11 +169,11 @@ def generate_backtest_report(results: dict[str, Any], output_path: str | Path | 
     """Generate human-readable Markdown validation & backtesting report."""
     overall = results.get("overall_metrics", {})
     md = [
-        "# MinionsOS Model Backtesting & Validation Report",
+        "# Viralytics Model Backtesting & Validation Report",
         "",
         f"- **Train Samples:** {results.get('train_samples', 0)}",
         f"- **Test Samples:** {results.get('test_samples', 0)}",
-        f"- **Split Strategy:** Strict Time-Based Chronological Split ({int(results.get('split_ratio', 0.8)*100)}% Train / {round((1-results.get('split_ratio', 0.8))*100)}% Test)",
+        f"- **Split Strategy:** Strict Time-Based Chronological Split ({int(results.get('split_ratio', 0.8) * 100)}% Train / {round((1 - results.get('split_ratio', 0.8)) * 100)}% Test)",
         "",
         "## Overall Test Metrics",
         "",

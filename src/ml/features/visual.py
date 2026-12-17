@@ -6,6 +6,7 @@ import logging
 import math
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 
 try:
@@ -15,6 +16,7 @@ except ImportError:
 
 from src.ml.config import (
     CLIP_MODEL_NAME,
+    CLIP_MODEL_REVISION,
     EMBEDDING_DIM_CLIP,
     EMBEDDING_DIM_HISTOGRAM,
     HOOK_DURATION_SEC,
@@ -42,6 +44,7 @@ class CLIPVisualEmbedder:
 
     @classmethod
     def get_instance(cls, model_name: str = CLIP_MODEL_NAME) -> CLIPVisualEmbedder:
+        """Return the process-wide CLIP embedder, creating it on first use."""
         if cls._instance is None:
             cls._instance = cls(model_name=model_name)
         return cls._instance
@@ -58,18 +61,23 @@ class CLIPVisualEmbedder:
 
             self._torch = torch
             self._pil_image = Image
-            self._transform = T.Compose([
-                T.Resize(224, interpolation=T.InterpolationMode.BICUBIC),
-                T.CenterCrop(224),
-                T.ToTensor(),
-                T.Normalize(
-                    mean=[0.48145466, 0.4578275, 0.40821073],
-                    std=[0.26862954, 0.26130258, 0.27577711],
-                ),
-            ])
+            self._transform = T.Compose(
+                [
+                    T.Resize(224, interpolation=T.InterpolationMode.BICUBIC),
+                    T.CenterCrop(224),
+                    T.ToTensor(),
+                    T.Normalize(
+                        mean=[0.48145466, 0.4578275, 0.40821073],
+                        std=[0.26862954, 0.26130258, 0.27577711],
+                    ),
+                ]
+            )
 
             # Load model
-            model = CLIPVisionModelWithProjection.from_pretrained(self.model_name)
+            model = CLIPVisionModelWithProjection.from_pretrained(
+                self.model_name,
+                revision=CLIP_MODEL_REVISION,
+            )
             model.eval()
             if torch.cuda.is_available():
                 model = model.to("cuda")
@@ -81,7 +89,11 @@ class CLIPVisualEmbedder:
             logger.info("Loaded CLIP Vision model: %s", self.model_name)
             return True
         except Exception as exc:
-            logger.warning("Failed to load CLIP Vision model %s: %s. Falling back to histogram.", self.model_name, exc)
+            logger.warning(
+                "Failed to load CLIP Vision model %s: %s. Falling back to histogram.",
+                self.model_name,
+                exc,
+            )
             return False
 
     def embed_frames(self, frames: list[np.ndarray], batch_size: int = 16) -> np.ndarray:
@@ -125,7 +137,11 @@ class CLIPVisualEmbedder:
                 norms = np.maximum(norms, 1e-6)
                 all_embeds.append(emb / norms)
 
-        return np.vstack(all_embeds).astype(np.float32) if all_embeds else np.zeros((0, EMBEDDING_DIM_CLIP), dtype=np.float32)
+        return (
+            np.vstack(all_embeds).astype(np.float32)
+            if all_embeds
+            else np.zeros((0, EMBEDDING_DIM_CLIP), dtype=np.float32)
+        )
 
 
 def sample_keyframes(
@@ -231,7 +247,11 @@ def _compute_frame_descriptor(frame: np.ndarray, dim: int = EMBEDDING_DIM_HISTOG
 
     # 3. Luminance grid moments (remaining dims)
     remaining = dim - (len(color_hist) + len(spatial_feats))
-    grid = cv2.resize(gray, (8, int(np.ceil(remaining / 8.0)))).flatten()[:remaining].astype(np.float32)
+    grid = (
+        cv2.resize(gray, (8, int(np.ceil(remaining / 8.0))))
+        .flatten()[:remaining]
+        .astype(np.float32)
+    )
     grid /= max(1e-6, np.linalg.norm(grid))
 
     vector = np.concatenate([color_hist, spatial_feats, grid])
@@ -251,7 +271,9 @@ def extract_visual_features(
 ) -> dict[str, Any]:
     """Extract multimodal visual embeddings (CLIP or histogram fallback) and hook dynamics."""
     mode = embedder or VISUAL_EMBEDDER
-    dim = embedding_dim or (EMBEDDING_DIM_CLIP if mode == "clip_vit_b32" else EMBEDDING_DIM_HISTOGRAM)
+    dim = embedding_dim or (
+        EMBEDDING_DIM_CLIP if mode == "clip_vit_b32" else EMBEDDING_DIM_HISTOGRAM
+    )
 
     sampled = sample_keyframes(video_path)
     hook_frames = sampled["hook_frames"]
@@ -290,9 +312,7 @@ def extract_visual_features(
         )
     else:
         hook_embeddings = (
-            clip_embedder.embed_frames(hook_frames)
-            if hook_frames
-            else body_embeddings[:3]
+            clip_embedder.embed_frames(hook_frames) if hook_frames else body_embeddings[:3]
         )
 
     visual_embedding_mean = np.mean(body_embeddings, axis=0)

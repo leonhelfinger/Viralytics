@@ -82,7 +82,7 @@ def evaluate_predictions(
     y_true: np.ndarray | list[float],
     y_pred: np.ndarray | list[float],
 ) -> dict[str, float]:
-    """Compute standard MinionsOS evaluation summary suite."""
+    """Compute standard Viralytics evaluation summary suite."""
     yt = np.asarray(y_true, dtype=np.float64)
     yp = np.asarray(y_pred, dtype=np.float64)
 

@@ -1,4 +1,8 @@
-"""Single-Page Developer-Grade MinionsOS Dashboard (Linear / DeepSeek Aesthetic).
+"""Single-page, local-only Viralytics operations dashboard.
+
+This is an unauthenticated development dashboard. It binds to loopback by
+default and must not be exposed to the public internet. Its displayed metrics
+are illustrative until wired to real model/evaluation artifacts.
 
 Strict Single-Page Requirements:
 - No multi-page routing, no sub-routes, no external redirects.
@@ -14,7 +18,6 @@ Strict Single-Page Requirements:
 - Color discipline: Yellow STRICTLY reserved for the 1 primary CTA, active toggle indicator, and subtle focus.
 """
 
-from collections import deque
 import http.server
 import json
 import re
@@ -22,7 +25,8 @@ import socketserver
 import sys
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from collections import deque
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # Ensure project root is in sys.path
@@ -47,11 +51,11 @@ STATE = {
     "tiktok": 1995,
     "youtube": 1534,
     "recent": [],
-    "last_updated_iso": datetime.now(timezone.utc).isoformat(),
+    "last_updated_iso": datetime.now(UTC).isoformat(),
     "vpm": 30.0,
     "vph": 1800,
     "eta_seconds": 16000,
-    "eta_iso": (datetime.now(timezone.utc) + timedelta(seconds=16000)).isoformat(),
+    "eta_iso": (datetime.now(UTC) + timedelta(seconds=16000)).isoformat(),
     "eta_sub": "in ~4h 15m (EMA stabilized)",
     "window_size": 30,
     "latest_video_name": "",
@@ -65,7 +69,7 @@ STATE = {
         "val_samples": 1314,
         "test_samples": 1315,
         "psi_drift": 0.0405,
-    }
+    },
 }
 
 HISTORY = deque(maxlen=500)
@@ -85,7 +89,8 @@ def state_snapshot() -> dict:
         return dict(STATE)
 
 
-def load_cached_state():
+def load_cached_state() -> None:
+    """Merge a previously saved local stats snapshot into module state."""
     global STATE
     if CACHE_FILE.exists():
         try:
@@ -95,7 +100,8 @@ def load_cached_state():
             pass
 
 
-def save_cached_state():
+def save_cached_state() -> None:
+    """Persist the current dashboard state to the local cache file."""
     try:
         CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
         CACHE_FILE.write_text(json.dumps(STATE))
@@ -104,6 +110,7 @@ def save_cached_state():
 
 
 def get_latest_local_video() -> Path | None:
+    """Return the newest local transcoded video, or ``None`` when absent."""
     data_dir = Path(__file__).resolve().parent.parent.parent / "data" / "videos"
     if not data_dir.exists():
         return None
@@ -116,6 +123,7 @@ def get_latest_local_video() -> Path | None:
 
 
 def do_gcs_sync() -> bool:
+    """Refresh dashboard metrics from GCS; return ``False`` if a sync is running."""
     global STATE, HISTORY, SMOOTH_VPM, SMOOTH_SECONDS_LEFT
 
     if not SYNC_LOCK.acquire(blocking=False):
@@ -126,16 +134,26 @@ def do_gcs_sync() -> bool:
         client = _client()
         bucket = client.bucket(bucket_name)
 
-        fb_blobs = list(bucket.list_blobs(prefix="videos/facebook/", fields="items(name),nextPageToken"))
-        ig_blobs = list(bucket.list_blobs(prefix="videos/instagram/", fields="items(name),nextPageToken"))
+        fb_blobs = list(
+            bucket.list_blobs(prefix="videos/facebook/", fields="items(name),nextPageToken")
+        )
+        ig_blobs = list(
+            bucket.list_blobs(prefix="videos/instagram/", fields="items(name),nextPageToken")
+        )
 
         fb = len(fb_blobs)
         ig = len(ig_blobs)
         tt = STATE.get("tiktok", 1995)
         yt = STATE.get("youtube", 1534)
 
-        recent_fb = [b.name.replace("videos/", "") for b in sorted(fb_blobs, key=lambda b: b.name, reverse=True)[:4]]
-        recent_ig = [b.name.replace("videos/", "") for b in sorted(ig_blobs, key=lambda b: b.name, reverse=True)[:4]]
+        recent_fb = [
+            b.name.replace("videos/", "")
+            for b in sorted(fb_blobs, key=lambda b: b.name, reverse=True)[:4]
+        ]
+        recent_ig = [
+            b.name.replace("videos/", "")
+            for b in sorted(ig_blobs, key=lambda b: b.name, reverse=True)[:4]
+        ]
         recent = recent_fb + recent_ig
 
         latest_vid = get_latest_local_video()
@@ -173,7 +191,7 @@ def do_gcs_sync() -> bool:
 
             SMOOTH_SECONDS_LEFT = (0.10 * raw_seconds_left) + (0.90 * SMOOTH_SECONDS_LEFT)
 
-            eta_dt_utc = datetime.now(timezone.utc) + timedelta(seconds=SMOOTH_SECONDS_LEFT)
+            eta_dt_utc = datetime.now(UTC) + timedelta(seconds=SMOOTH_SECONDS_LEFT)
 
             hours = int(SMOOTH_SECONDS_LEFT // 3600)
             minutes = int((SMOOTH_SECONDS_LEFT % 3600) // 60)
@@ -190,22 +208,24 @@ def do_gcs_sync() -> bool:
             eta_iso = STATE.get("eta_iso", "")
             eta_sub = STATE.get("eta_sub", "Sampling downloads...")
 
-        STATE.update({
-            "facebook": fb,
-            "instagram": ig,
-            "tiktok": tt,
-            "youtube": yt,
-            "recent": recent,
-            "last_updated_iso": datetime.now(timezone.utc).isoformat(),
-            "vpm": vpm_display,
-            "vph": vph_display,
-            "eta_seconds": eta_seconds,
-            "eta_iso": eta_iso,
-            "eta_sub": eta_sub,
-            "window_size": delta_count,
-            "latest_video_name": str(latest_name),
-            "is_syncing": False,
-        })
+        STATE.update(
+            {
+                "facebook": fb,
+                "instagram": ig,
+                "tiktok": tt,
+                "youtube": yt,
+                "recent": recent,
+                "last_updated_iso": datetime.now(UTC).isoformat(),
+                "vpm": vpm_display,
+                "vph": vph_display,
+                "eta_seconds": eta_seconds,
+                "eta_iso": eta_iso,
+                "eta_sub": eta_sub,
+                "window_size": delta_count,
+                "latest_video_name": str(latest_name),
+                "is_syncing": False,
+            }
+        )
         save_cached_state()
         return True
     except Exception as exc:
@@ -216,7 +236,8 @@ def do_gcs_sync() -> bool:
         SYNC_LOCK.release()
 
 
-def relaxed_background_scanner():
+def relaxed_background_scanner() -> None:
+    """Refresh GCS metrics every two seconds in a daemon thread."""
     while True:
         do_gcs_sync()
         time.sleep(2.0)
@@ -227,8 +248,8 @@ HTML_PAGE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MinionsOS — Single-Page Control Center</title>
-  
+  <title>Viralytics — Single-Page Control Center</title>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -247,7 +268,7 @@ HTML_PAGE = """<!DOCTYPE html>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  
+
   <style>
     /* Custom Scrollbar for Terminal */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -263,10 +284,10 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <!-- 1. Header: Minimal Bar with Title, Status Badge, and Primary CTA -->
     <header class="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-white/[0.08]">
-      
+
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-2">
-          <span class="font-semibold text-white tracking-tight text-base">Minions<span class="text-zinc-400">OS</span></span>
+          <span class="font-semibold text-white tracking-tight text-base">Viralytics</span>
           <span class="text-zinc-600">/</span>
           <span class="text-xs text-zinc-400 font-medium">Video ML Optimization Engine</span>
         </div>
@@ -290,7 +311,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <!-- 2. Top Stat Row (4 Cards) -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      
+
       <div class="bg-zinc-900/40 border border-white/[0.08] rounded-xl p-4 backdrop-blur-sm">
         <div class="text-xs text-zinc-400 font-mono">META INGESTED</div>
         <div id="kpi-meta-total" class="text-2xl font-bold text-white mt-1">1,341</div>
@@ -319,10 +340,10 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <!-- 3. Main Grid: 70/30 Split -->
     <div class="grid grid-cols-1 lg:grid-cols-10 gap-4">
-      
+
       <!-- Left Column (70%): Main ML Visualization & Performance Matrix -->
       <section class="lg:col-span-7 bg-zinc-900/40 border border-zinc-800 rounded-xl p-5 space-y-5 flex flex-col justify-between">
-        
+
         <div>
           <!-- Header -->
           <div class="flex items-center justify-between pb-3 border-b border-zinc-800/80">
@@ -337,7 +358,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
           <!-- Cross-Platform Progress Overview -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
-            
+
             <div class="bg-zinc-950/60 border border-white/[0.05] rounded-lg p-3">
               <div class="text-xs text-zinc-400">TikTok</div>
               <div class="text-lg font-mono font-semibold text-white mt-0.5">1,995</div>
@@ -386,13 +407,13 @@ HTML_PAGE = """<!DOCTYPE html>
                 <line x1="0" y1="30" x2="600" y2="30" stroke="#27272a" stroke-dasharray="3 3" stroke-width="1"/>
                 <line x1="0" y1="60" x2="600" y2="60" stroke="#27272a" stroke-dasharray="3 3" stroke-width="1"/>
                 <line x1="0" y1="90" x2="600" y2="90" stroke="#27272a" stroke-dasharray="3 3" stroke-width="1"/>
-                
+
                 <!-- Baseline Curve -->
                 <path d="M 0 110 Q 150 90, 300 60 T 600 10" fill="none" stroke="#52525b" stroke-width="1.5" stroke-dasharray="4 4"/>
-                
+
                 <!-- Optimized Engagement Model Curve -->
                 <path id="model-curve-path" d="M 0 115 C 100 100, 200 40, 320 35 C 440 30, 520 18, 600 8" fill="none" stroke="#e4e4e7" stroke-width="2.5"/>
-                
+
                 <!-- Scatter Points -->
                 <circle cx="80" cy="102" r="3" fill="#a1a1aa" opacity="0.6"/>
                 <circle cx="160" cy="85" r="3" fill="#a1a1aa" opacity="0.6"/>
@@ -422,7 +443,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
       <!-- Right Column (30%): Control Panel -->
       <section class="lg:col-span-3 bg-zinc-900/40 border border-zinc-800 rounded-xl p-5 space-y-4 flex flex-col justify-between">
-        
+
         <div class="space-y-4">
           <div class="pb-2 border-b border-zinc-800">
             <h2 class="text-sm font-semibold text-white">Inference Controls</h2>
@@ -442,7 +463,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
           <!-- Sliders -->
           <div class="space-y-3">
-            
+
             <div class="space-y-1">
               <div class="flex justify-between text-xs font-mono">
                 <span class="text-zinc-400">DURATION</span>
@@ -503,7 +524,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <!-- 4. Bottom Section: Compact Dark Terminal Log Box -->
     <section class="bg-[#050507] border border-zinc-800/80 rounded-xl p-4 font-mono text-xs text-zinc-400 h-44 overflow-y-auto space-y-1" id="terminal-log-box">
       <div class="text-zinc-500 border-b border-zinc-900 pb-1 mb-2 flex justify-between">
-        <span>MinionsOS Kernel Log Stream</span>
+        <span>Viralytics Kernel Log Stream</span>
         <span id="term-timestamp">--:--:--</span>
       </div>
       <div>[<span class="text-zinc-500" id="log-t1">16:24:01</span>] <span class="text-emerald-400">INFO</span>  Daemon initialized. Listening on port 8505 (Fast In-Memory Cache).</div>
@@ -639,7 +660,7 @@ HTML_PAGE = """<!DOCTYPE html>
       if (btnText) btnText.innerText = 'Syncing...';
 
       try {
-        const res = await fetch('/api/refresh');
+        const res = await fetch('/api/refresh', { method: 'POST' });
         if (res.ok) {
           const data = await res.json();
           applyState(data);
@@ -660,31 +681,39 @@ HTML_PAGE = """<!DOCTYPE html>
 </html>
 """
 
+
 class DashboardHandler(http.server.BaseHTTPRequestHandler):
-    def log_message(self, format, *args):
+    def log_message(self, format: str, *args: object) -> None:
+        """Silence the default per-request stderr logging."""
         pass
 
-    def do_GET(self):
+    def _send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _refresh(self) -> None:
+        synced = do_gcs_sync()
+        # A 202 means a background sync was already in progress and the caller
+        # received the current snapshot instead of waiting for another run.
+        self._send_json(200 if synced else 202, state_snapshot())
+
+    def do_GET(self) -> None:
+        """Serve the local dashboard page and read-only statistics endpoints."""
         if self.path == "/api/stats":
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(json.dumps(state_snapshot()).encode("utf-8"))
+            self._send_json(200, state_snapshot())
             return
 
         elif self.path == "/api/refresh":
-            synced = do_gcs_sync()
-            # When the background scanner already holds the sync lock the
-            # refresh returns the current (still-fresh) state; report it with
-            # 202 so the UI can distinguish it from a real sync.
-            self.send_response(200 if synced else 202)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Cache-Control", "no-store")
+            self.send_response(405)
+            self.send_header("Allow", "POST")
+            self.send_header("Content-Length", "0")
             self.end_headers()
-            self.wfile.write(json.dumps(state_snapshot()).encode("utf-8"))
             return
 
         elif self.path == "/api/video/latest":
@@ -696,7 +725,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
             file_size = vid_path.stat().st_size
             range_header = self.headers.get("Range")
-            
+
             if range_header:
                 match = re.match(r"bytes=(\d+)-(\d*)", range_header)
                 if match:
@@ -707,7 +736,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                     start = max(0, min(start, file_size - 1))
                     end = max(start, min(end, file_size - 1))
                     length = end - start + 1
-                    
+
                     self.send_response(206)
                     self.send_header("Content-Type", "video/mp4")
                     self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
@@ -740,30 +769,41 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(HTML_PAGE.encode("utf-8"))
 
+    def do_POST(self) -> None:
+        """Handle the explicit state-refresh action."""
+        if self.path == "/api/refresh":
+            self._refresh()
+            return
+        self._send_json(404, {"error": "Endpoint not found"})
+
 
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
 
-def run_server(port: int = 8505):
+def run_server(port: int = 8505, host: str = "127.0.0.1") -> None:
+    """Start the unauthenticated local dashboard on the loopback interface."""
     load_cached_state()
     t_init = threading.Thread(target=do_gcs_sync, daemon=True)
     t_init.start()
-    
+
     t_bg = threading.Thread(target=relaxed_background_scanner, daemon=True)
     t_bg.start()
 
-    server = ThreadingHTTPServer(("", port), DashboardHandler)
-    print(f"\n⚡ MinionsOS Single-Page Dashboard running at: http://localhost:{port}\n")
+    server = ThreadingHTTPServer((host, port), DashboardHandler)
+    print(f"\nViralytics local dashboard running at: http://{host}:{port}\n")
     server.serve_forever()
 
 
 if __name__ == "__main__":
     port = 8505
+    host = "127.0.0.1"
     if len(sys.argv) > 1:
         try:
             port = int(sys.argv[1])
         except ValueError:
             pass
-    run_server(port)
+    if len(sys.argv) > 2:
+        host = sys.argv[2]
+    run_server(port, host)

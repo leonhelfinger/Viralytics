@@ -1,22 +1,51 @@
 .git/
+.github/
 .venv/
 venv/
 env/
+ENV/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Local data & videos (never upload 38.5 GB to Cloud Build)
-data/videos/
-data/raw/
-data/processed/
-data/ml/features/
-data/ml/evaluation/
+# Secrets and local credentials -- never upload these to Cloud Build
+.env
+.env.*
+config/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+secrets*.json
+*-service-account*.json
+service-account*.json
+deploy/api_key.txt
+cookies.txt
+*.cookies
+.secrets/
+.gcloud-config/
+
+# Local data, videos, and generated artifacts
+data/
+notebooks/
+tests/
+docs/
 *.mp4
 *.m4a
 *.parquet
 *.csv
+*.tsv
+*.jsonl
 *.joblib
+*.ubj
+*.pt
+*.pth
 *.npz
-
-# Logs
+*.pkl
 *.log

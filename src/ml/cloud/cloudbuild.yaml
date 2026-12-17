@@ -1,6 +1,18 @@
+substitutions:
+  _REGION: us-central1
+  _REPOSITORY: minions
+
 steps:
-- name: 'gcr.io/cloud-builders/docker'
-  args: ['build', '-t', 'asia-southeast2-docker.pkg.dev/le-wagon-2303/sm-optimizer-repo/feature-extractor:latest', '-f', 'src/ml/cloud/Dockerfile', '.']
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/feature-extractor:latest
+      - -f
+      - src/ml/cloud/Dockerfile
+      - .
+
 images:
-- 'asia-southeast2-docker.pkg.dev/le-wagon-2303/sm-optimizer-repo/feature-extractor:latest'
-timeout: '1800s'
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/feature-extractor:latest
+
+timeout: 1800s

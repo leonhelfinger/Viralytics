@@ -24,9 +24,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from utils.config import PROJECT_ROOT  # noqa: E402
 from src.ml.feedback.drift import DRIFT_MONITOR_FEATURES, build_psi_baseline  # noqa: E402
 from src.ml.targets.normalization import build_target_dataframe  # noqa: E402
+from utils.config import PROJECT_ROOT  # noqa: E402
 
 MATRIX = PROJECT_ROOT / "data" / "ml" / "features" / "full_feature_matrix.parquet"
 POSTS = PROJECT_ROOT / "data" / "processed" / "posts_clean.parquet"
@@ -39,8 +39,16 @@ def main() -> None:
     targets = build_target_dataframe(posts, normalize=False)
 
     tcols = [c for c in ["year", "platform", "is_labeled"] if c in targets.columns]
-    feats = matrix[[c for c in matrix.columns if c not in {"url", "platform", "post_id", "media_id", "is_corrupt", "has_video"}]]
-    merged = pd.concat([feats.reset_index(drop=True), targets[tcols].reset_index(drop=True)], axis=1)
+    feats = matrix[
+        [
+            c
+            for c in matrix.columns
+            if c not in {"url", "platform", "post_id", "media_id", "is_corrupt", "has_video"}
+        ]
+    ]
+    merged = pd.concat(
+        [feats.reset_index(drop=True), targets[tcols].reset_index(drop=True)], axis=1
+    )
     labeled = merged[merged["is_labeled"].astype(bool)].sort_values("year").reset_index(drop=True)
 
     n_train = int(len(labeled) * 0.8)

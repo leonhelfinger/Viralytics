@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
 import pandas as pd
 
 from src.ml.config import FEEDBACK_DIR, ensure_ml_directories
@@ -36,7 +37,7 @@ class PredictionLogger:
             "predicted_percentile": predicted_percentile,
             "caption": caption,
             "video_path": str(video_path) if video_path else None,
-            "predicted_at": datetime.now(timezone.utc).isoformat(),
+            "predicted_at": datetime.now(UTC).isoformat(),
         }
         df_new = pd.DataFrame([record])
 
@@ -83,7 +84,7 @@ class PerformanceTracker:
             "comments": comments,
             "shares": shares,
             "actual_engagement_rate": er,
-            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "recorded_at": datetime.now(UTC).isoformat(),
         }
         df_new = pd.DataFrame([record])
 

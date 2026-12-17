@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -139,7 +140,9 @@ class EngagementRankingModel:
 
         y_arr = np.asarray(y, dtype=np.float32)
         y_rel = self._discretize_targets(y_arr)
-        weight_arr = np.asarray(sample_weight, dtype=np.float32) if sample_weight is not None else None
+        weight_arr = (
+            np.asarray(sample_weight, dtype=np.float32) if sample_weight is not None else None
+        )
 
         # Build contiguous query IDs (qid) for LambdaMART
         if cohort_ids is not None:
@@ -183,7 +186,11 @@ class EngagementRankingModel:
         try:
             self.booster = xgb.train(params, dtrain, num_boost_round=self.n_estimators)
         except Exception as exc:
-            logger.warning("XGBoost ranker train with %s failed (%s); falling back to rank:pairwise", self.objective, exc)
+            logger.warning(
+                "XGBoost ranker train with %s failed (%s); falling back to rank:pairwise",
+                self.objective,
+                exc,
+            )
             params["objective"] = "rank:pairwise"
             self.booster = xgb.train(params, dtrain, num_boost_round=self.n_estimators)
 

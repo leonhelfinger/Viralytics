@@ -1,8 +1,8 @@
 # Cloud Run multimodal feature extraction
 
 High-throughput batch extraction of multimodal features (CLIP ViT-B/32 visual
-embeddings + Whisper speech/audio dynamics) from the 12,718 short-form videos
-in `gs://sm-optimizer-processed/videos/<platform>/<id>.mp4`, running as a
+embeddings + Whisper speech/audio dynamics) from the short-form videos in
+`gs://<GCS_PROCESSED_BUCKET>/videos/<platform>/<id>.mp4`, running as a
 serverless Cloud Run job.
 
 ## Architecture
@@ -18,7 +18,7 @@ serverless Cloud Run job.
   8 parallel tasks). The single-threaded OpenMP fix (see below) is what makes
   XGBoost viable on macOS in development and stable in the container.
 - **Idempotent and resumable:** records are written to parquet shards under
-  `gs://sm-optimizer-processed/ml/features/shards/`. Re-running skips media
+  `gs://<GCS_PROCESSED_BUCKET>/ml/features/shards/`. Re-running skips media
   ids already present, except in `--audio_only` upgrade mode, whose purpose is
   to re-transcribe every video with a stronger Whisper model.
 
@@ -41,8 +41,8 @@ local monotonic counter: `features_shard_<task_index>_<seq>.parquet`; only task
 ## Execution (example)
 
 ```bash
-gcloud beta run jobs execute minions-feature-extraction \
-  --region=asia-southeast2 --args="--audio_only,--whisper_model=base" \
+gcloud beta run jobs execute "${JOB_NAME}" \
+  --region="${GCP_REGION}" --args="--audio_only,--whisper_model=base" \
   --tasks=8 --parallelism=8
 ```
 

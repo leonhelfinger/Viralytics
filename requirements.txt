@@ -1,17 +1,21 @@
-# Data & Ingestion
+# Full runtime stack (large; downloads model frameworks and media libraries).
+#
+# For linting and the fast CI/unit-test environment, install requirements-dev.txt.
+# Pin or lock these versions for production images; see SECURITY.md.
+
+# Data & ingestion
 yt-dlp
 opencv-python-headless
 pandas
 polars
 pyarrow
 
-# GCS uploads (preferred transport; works with just the service-account key)
+# GCS uploads
 google-cloud-storage
 
 # Video / ML pipeline
 #  NOTE: ffmpeg must also be installed on the host (brew/apt) for the 480p
 #  transcode step. It is used via utils/ffmpeg.py.
-# google-cloud-storage   # optional: alternative to the gsutil CLI for uploads
 
 # ML & NLP
 torch
@@ -22,11 +26,10 @@ openai-whisper
 xgboost
 scikit-learn
 
-# UI & Visualization
+# UI and visualization
 streamlit
 plotly
 matplotlib
 
-# Dev Tools
+# Environment configuration
 python-dotenv
-pytest

@@ -68,13 +68,23 @@ class CleanSummary:
             lines.append(f"Min engagement cols per row: {self.min_full_rows}")
         lines.append("-" * 60)
         lines.append(f"{'Input rows':<38}{self.counts.get('input', 0):>12,}")
-        lines.append(f"{'  after platform filter':<38}{self.counts.get('after_platform_filter', 0):>12,}")
-        lines.append(f"{'  after media-type filter':<38}{self.counts.get('after_media_type_filter', 0):>12,}")
+        lines.append(
+            f"{'  after platform filter':<38}{self.counts.get('after_platform_filter', 0):>12,}"
+        )
+        lines.append(
+            f"{'  after media-type filter':<38}{self.counts.get('after_media_type_filter', 0):>12,}"
+        )
         lines.append(f"{'  after type cleaning':<38}{self.counts.get('after_type_clean', 0):>12,}")
-        lines.append(f"{'  after dropping blank URL+content rows':<38}{self.counts.get('after_drop_blank', 0):>12,}")
-        lines.append(f"{'  after removing duplicate links':<38}{self.counts.get('after_dedupe', 0):>12,}")
+        lines.append(
+            f"{'  after dropping blank URL+content rows':<38}{self.counts.get('after_drop_blank', 0):>12,}"
+        )
+        lines.append(
+            f"{'  after removing duplicate links':<38}{self.counts.get('after_dedupe', 0):>12,}"
+        )
         if self.min_full_rows:
-            lines.append(f"{'  after minimum-engagement cut':<38}{self.counts.get('after_min_rows', 0):>12,}")
+            lines.append(
+                f"{'  after minimum-engagement cut':<38}{self.counts.get('after_min_rows', 0):>12,}"
+            )
         lines.append(f"{'Output rows':<38}{self.counts.get('output', 0):>12,}")
         lines.append("-" * 60)
         lines.append("Rows removed by stage:")
@@ -87,6 +97,7 @@ class CleanSummary:
         return "\n".join(lines)
 
     def to_json(self) -> dict:
+        """Return a JSON-serialisable representation of the cleaning summary."""
         return {
             "counts": self.counts,
             "dropped": self.dropped,
@@ -97,7 +108,7 @@ class CleanSummary:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CleanSummary":
+    def from_dict(cls, data: dict) -> CleanSummary:
         """Rebuild a summary from a ``to_json()`` dict (e.g. recovered from df.attrs)."""
         return cls(
             counts=dict(data.get("counts", {})),

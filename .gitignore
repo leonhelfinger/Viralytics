@@ -1,52 +1,92 @@
-# Byte-compiled / Python
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+build/
+dist/
+*.egg-info/
 
-# Environments
+# Virtual environments and local tool state
 .venv/
 venv/
 env/
 ENV/
+.tox/
+.nox/
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Data & Video Binaries (Do not commit raw videos, frames, or generated datasets)
-data/raw/
-data/processed/
-data/videos/
-data/ml/
-.agents/
+# Secrets and local credentials -- never commit
+.env
+.env.*
+!.env.example
+config/*
+!config/.gitkeep
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials*.json
+client_secret*.json
+secrets*.json
+*-service-account*.json
+service-account*.json
+deploy/api_key.txt
+cookies.txt
+*.cookies
+.secrets/
+
+# Local Google Cloud state
+.gcloud-config/
+
+# Data, model artifacts, and generated media
+data/*
+!data/README.md
 *.mp4
 *.m4a
-*.jpeg
-*.jpg
-*.png
+*.mov
+*.mkv
+*.webm
+*.avi
+*.wav
 *.parquet
 *.csv
 *.tsv
 *.jsonl
+*.xlsx
+*.xls
+*.joblib
+*.ubj
+*.pt
+*.pth
+*.onnx
+*.npz
+*.pkl
 
-# Raw / build artifacts that must stay local
+# Local model caches
+.cache/
+.cache-hf/
+.cache-whisper/
+
+# Logs and temporary files
 *.log
 *.tmp
 *.swp
+*.swo
+*~
 
-# Environment Variables & Keys
-.env
-.env.*
-!.env.example
-cookies.txt
-*.cookies
-
-# Service account keys / credentials JSON (never commit these)
-*.json
-*-service-account.json
-config/*.json
-!config/.gitkeep
-
-# IDE / OS
+# IDEs and operating systems
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
 
@@ -55,10 +95,3 @@ config/*.json
 
 # Cloud Run serving build context (staged by scripts/deploy_api.sh)
 deploy/serving/context/
-
-# Local whisper model cache (configurable via WHISPER_DOWNLOAD_ROOT)
-.cache-whisper/
-deploy/api_key.txt
-
-# Local gcloud auth/config (never commit)
-.gcloud-config/

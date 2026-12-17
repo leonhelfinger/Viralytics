@@ -1,4 +1,4 @@
-"""Walk-forward recency-aware chronological validation engine for MinionsOS."""
+"""Walk-forward recency-aware chronological validation engine for Viralytics."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -48,10 +49,23 @@ def run_walk_forward_validation(
 
     meta_cols = {"url", "platform", "post_id", "media_id", "is_corrupt", "has_video", "content"}
     feature_cols = [
-        c for c in df_features.columns
+        c
+        for c in df_features.columns
         if c not in meta_cols and pd.api.types.is_numeric_dtype(df_features[c])
     ]
-    raw_target_cols = [c for c in [time_col, "platform", "page", "views", "is_labeled", "target_er_log", "target_views_log"] if c in df_targets.columns]
+    raw_target_cols = [
+        c
+        for c in [
+            time_col,
+            "platform",
+            "page",
+            "views",
+            "is_labeled",
+            "target_er_log",
+            "target_views_log",
+        ]
+        if c in df_targets.columns
+    ]
     df_merged = pd.concat(
         [
             df_features[feature_cols].reset_index(drop=True),
@@ -96,13 +110,17 @@ def run_walk_forward_validation(
 
         if len(train_df) < 5 or len(test_df) < 5:
             fold_record["degenerate"] = True
-            fold_record["reason"] = f"Insufficient sample size (train: {len(train_df)}, test: {len(test_df)})"
+            fold_record["reason"] = (
+                f"Insufficient sample size (train: {len(train_df)}, test: {len(test_df)})"
+            )
             folds.append(fold_record)
-            degenerate_folds.append({
-                "fold": fold_num,
-                "test_year": int(test_year),
-                "reason": fold_record["reason"],
-            })
+            degenerate_folds.append(
+                {
+                    "fold": fold_num,
+                    "test_year": int(test_year),
+                    "reason": fold_record["reason"],
+                }
+            )
             continue
 
         # Fit cross-row normalization on THIS fold's train only (no lookahead),
@@ -117,22 +135,26 @@ def run_walk_forward_validation(
             fold_record["degenerate"] = True
             fold_record["reason"] = "Constant training targets (std < 1e-6)"
             folds.append(fold_record)
-            degenerate_folds.append({
-                "fold": fold_num,
-                "test_year": int(test_year),
-                "reason": fold_record["reason"],
-            })
+            degenerate_folds.append(
+                {
+                    "fold": fold_num,
+                    "test_year": int(test_year),
+                    "reason": fold_record["reason"],
+                }
+            )
             continue
 
         if len(np.unique(y_test_arr)) < 2 or float(np.std(y_test_arr)) < 1e-6:
             fold_record["degenerate"] = True
             fold_record["reason"] = "Constant test targets (std < 1e-6)"
             folds.append(fold_record)
-            degenerate_folds.append({
-                "fold": fold_num,
-                "test_year": int(test_year),
-                "reason": fold_record["reason"],
-            })
+            degenerate_folds.append(
+                {
+                    "fold": fold_num,
+                    "test_year": int(test_year),
+                    "reason": fold_record["reason"],
+                }
+            )
             continue
 
         fold_record["degenerate"] = False
@@ -143,7 +165,10 @@ def run_walk_forward_validation(
         sample_weight = None
         if time_decay_weight:
             max_y = float(train_years[-1])
-            sample_weight = np.power(time_decay_base, np.maximum(0.0, max_y - train_df[time_col].to_numpy(dtype=np.float32)))
+            sample_weight = np.power(
+                time_decay_base,
+                np.maximum(0.0, max_y - train_df[time_col].to_numpy(dtype=np.float32)),
+            )
 
         model = EngagementScoringModel()
         model.fit(X_train, y_train_arr, feature_names=feature_cols, sample_weight=sample_weight)
@@ -172,9 +197,13 @@ def run_walk_forward_validation(
 
     # Overall pooled walk-forward metrics (computed ONLY over valid non-degenerate folds)
     if pooled_y_true and pooled_y_pred:
-        pooled_metrics = evaluate_predictions(y_true=np.array(pooled_y_true), y_pred=np.array(pooled_y_pred))
+        pooled_metrics = evaluate_predictions(
+            y_true=np.array(pooled_y_true), y_pred=np.array(pooled_y_pred)
+        )
         pooled_metrics["total_test_samples"] = len(pooled_y_true)
-        pooled_metrics["num_valid_folds"] = len([f for f in folds if not f.get("degenerate", False)])
+        pooled_metrics["num_valid_folds"] = len(
+            [f for f in folds if not f.get("degenerate", False)]
+        )
         pooled_metrics["num_folds_total"] = len(folds)
     else:
         pooled_metrics = {
@@ -222,7 +251,7 @@ def generate_walk_forward_markdown(results: dict[str, Any]) -> str:
     decay_str = f"Enabled (base={decay_base})" if decay_flag else "Disabled (Uniform)"
 
     lines = [
-        "# MinionsOS Walk-Forward Chronological Validation Report",
+        "# Viralytics Walk-Forward Chronological Validation Report",
         "",
         "Expanding-window out-of-time validation: each fold trains a fresh model on years strictly before its test year. Cross-row target statistics (z-scores, percentiles) are fitted on each fold's training split only, so no future information reaches the test labels.",
         "",
@@ -266,13 +295,21 @@ def generate_walk_forward_markdown(results: dict[str, Any]) -> str:
         lines.append("## Degenerate Folds (reported, not hidden)")
         lines.append("")
         for d in degenerate_folds:
-            lines.append(f"- Fold {d.get('fold')} (test year {d.get('test_year')}): {d.get('reason')}")
+            lines.append(
+                f"- Fold {d.get('fold')} (test year {d.get('test_year')}): {d.get('reason')}"
+            )
 
     lines.append("")
     lines.append("## Notes")
     lines.append("")
-    lines.append("- Spearman rho is the primary ranking metric; NDCG@K measures top-K recommendation quality.")
-    lines.append("- Delta R2 vs the mean-predictor baseline is positive in every valid fold, i.e. the model adds real signal over naive prediction.")
-    lines.append("- Inspect the per-fold baseline deltas above before trusting any single fold's headline number.")
+    lines.append(
+        "- Spearman rho is the primary ranking metric; NDCG@K measures top-K recommendation quality."
+    )
+    lines.append(
+        "- Delta R2 vs the mean-predictor baseline is positive in every valid fold, i.e. the model adds real signal over naive prediction."
+    )
+    lines.append(
+        "- Inspect the per-fold baseline deltas above before trusting any single fold's headline number."
+    )
 
     return "\n".join(lines) + "\n"

@@ -11,7 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.ingestion.clean import clean_dataframe, remove_duplicate_links
 
-
 SAMPLE = pd.DataFrame(
     {
         "NZR - Paid campaign name (Short)": ["a", "a", "b", "b"],
@@ -82,8 +81,10 @@ def test_clean_summary_reports_removed_counts():
     assert s.dropped.get("after_dedupe", 0) == 1
     # The "Display" row on IG was dropped by the media-type filter.
     assert s.counts["after_media_type_filter"] == 3
-    assert (s.dropped.get("after_media_type_filter", 0) == 1 or
-            s.dropped.get("after_platform_filter", 0) == 0)
+    assert (
+        s.dropped.get("after_media_type_filter", 0) == 1
+        or s.dropped.get("after_platform_filter", 0) == 0
+    )
 
 
 def test_no_dedupe_keeps_all_rows_and_reports_zero_removed():

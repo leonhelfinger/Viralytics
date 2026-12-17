@@ -10,10 +10,11 @@ import argparse
 import io
 import logging
 import os
-from pathlib import Path
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
+
 import pandas as pd
 
 from src.video.download import media_id_from_url
@@ -38,9 +39,9 @@ def _get_storage_client():
 
 
 def process_single_video(
-    blob,
+    blob: Any,
     row: dict[str, Any],
-    extractor,
+    extractor: Any,
 ) -> dict[str, Any] | None:
     """Download single GCS video blob to a temporary file, extract features, and clean up."""
     suffix = Path(blob.name).suffix or ".mp4"
@@ -65,7 +66,7 @@ def process_single_video(
         )
 
         flat_vec, col_names = extractor.to_flat_feature_vector(feats)
-        record = dict(zip(col_names, flat_vec))
+        record = dict(zip(col_names, flat_vec, strict=True))
         record["url"] = row.get("url")
         record["platform"] = row.get("platform")
         record["post_id"] = row.get("post_id")
@@ -80,14 +81,22 @@ def process_single_video(
 
 
 AUDIO_COLS = [
-    "has_audio", "has_speech_hook", "has_transcript", "transcript_word_count",
-    "wpm", "speech_fraction", "rms_energy_mean", "rms_energy_std",
-    "hook_rms_energy", "audio_dynamics_db", "audio_duration_s",
+    "has_audio",
+    "has_speech_hook",
+    "has_transcript",
+    "transcript_word_count",
+    "wpm",
+    "speech_fraction",
+    "rms_energy_mean",
+    "rms_energy_std",
+    "hook_rms_energy",
+    "audio_dynamics_db",
+    "audio_duration_s",
 ]
 
 
 def process_audio_only(
-    blob,
+    blob: Any,
     row: dict[str, Any],
 ) -> dict[str, Any] | None:
     """Download a video and extract ONLY Whisper/audio features (upgrade pass).
@@ -131,20 +140,24 @@ def run_cloud_extraction(
 
     if whisper_model:
         import src.ml.features.audio as audio_mod
+
         # Point the audio module at the upgraded model AND drop the cached
         # singleton so the next transcription actually loads the new model
         # (the previous line alone is a no-op once whisper has been imported).
         audio_mod.WHISPER_MODEL_NAME = whisper_model
         audio_mod._WHISPER_MODEL_INSTANCE = None
     if audio_only:
-        logger.info("AUDIO-ONLY UPGRADE mode (whisper=%s): re-transcribing all videos", whisper_model or "default")
+        logger.info(
+            "AUDIO-ONLY UPGRADE mode (whisper=%s): re-transcribing all videos",
+            whisper_model or "default",
+        )
 
     t0 = time.time()
     bname = bucket_name or gcs_processed_bucket()
     client = _get_storage_client()
     bucket = client.bucket(bname)
 
-    logger.info("Starting MinionsOS Cloud Feature Extraction on bucket: gs://%s", bname)
+    logger.info("Starting Viralytics Cloud Feature Extraction on bucket: gs://%s", bname)
 
     # 1. Load posts DataFrame (from GCS or local fallback)
     local_posts = Path("data/processed/posts_clean.parquet")
@@ -155,7 +168,9 @@ def run_cloud_extraction(
         blob_posts = bucket.blob(posts_parquet_gcs)
         content = blob_posts.download_as_bytes()
         df_posts = pd.read_parquet(io.BytesIO(content))
-        logger.info("Loaded GCS dataset: %d rows from gs://%s/%s", len(df_posts), bname, posts_parquet_gcs)
+        logger.info(
+            "Loaded GCS dataset: %d rows from gs://%s/%s", len(df_posts), bname, posts_parquet_gcs
+        )
 
     # 2. Check existing processed shard IDs to ensure idempotency
     existing_media_ids: set[str] = set()
@@ -227,7 +242,11 @@ def run_cloud_extraction(
         if not blob.exists():
             continue
 
-        rec = process_audio_only(blob, row_dict) if audio_only else process_single_video(blob, row_dict, extractor)
+        rec = (
+            process_audio_only(blob, row_dict)
+            if audio_only
+            else process_single_video(blob, row_dict, extractor)
+        )
         if rec:
             records.append(rec)
             processed_count += 1
@@ -239,7 +258,9 @@ def run_cloud_extraction(
                 shard_buf = io.BytesIO()
                 shard_df.to_parquet(shard_buf, index=False)
                 shard_buf.seek(0)
-                bucket.blob(shard_name).upload_from_file(shard_buf, content_type="application/octet-stream")
+                bucket.blob(shard_name).upload_from_file(
+                    shard_buf, content_type="application/octet-stream"
+                )
                 logger.info("Uploaded shard %s with %d rows", shard_name, len(shard_df))
                 records = []
 
@@ -247,7 +268,9 @@ def run_cloud_extraction(
     if records:
         shard_df = pd.DataFrame(records)
         shard_counter += 1
-        shard_name = f"{output_gcs_dir}/shards/features_shard_{task_index:03d}_{shard_counter:05d}.parquet"
+        shard_name = (
+            f"{output_gcs_dir}/shards/features_shard_{task_index:03d}_{shard_counter:05d}.parquet"
+        )
         shard_buf = io.BytesIO()
         shard_df.to_parquet(shard_buf, index=False)
         shard_buf.seek(0)
@@ -261,7 +284,11 @@ def run_cloud_extraction(
         logger.info("Cloud extraction job finished in %.1f seconds.", time.time() - t0)
         return
 
-    logger.info("Consolidating all feature shards into gs://%s/%s/features.parquet...", bname, output_gcs_dir)
+    logger.info(
+        "Consolidating all feature shards into gs://%s/%s/features.parquet...",
+        bname,
+        output_gcs_dir,
+    )
     all_shard_dfs = []
     for b in bucket.list_blobs(prefix=shards_prefix):
         if b.name.endswith(".parquet"):
@@ -277,21 +304,39 @@ def run_cloud_extraction(
         full_df.to_parquet(full_buf, index=False)
         full_buf.seek(0)
         final_blob_name = f"{output_gcs_dir}/features.parquet"
-        bucket.blob(final_blob_name).upload_from_file(full_buf, content_type="application/octet-stream")
-        logger.info("Successfully merged and published %d feature rows to gs://%s/%s", len(full_df), bname, final_blob_name)
+        bucket.blob(final_blob_name).upload_from_file(
+            full_buf, content_type="application/octet-stream"
+        )
+        logger.info(
+            "Successfully merged and published %d feature rows to gs://%s/%s",
+            len(full_df),
+            bname,
+            final_blob_name,
+        )
 
     logger.info("Cloud extraction job finished in %.1f seconds.", time.time() - t0)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="MinionsOS Cloud Run Multimodal Feature Extractor")
+def main() -> None:
+    """Parse CLI arguments and run the Cloud Run feature-extraction job."""
+    parser = argparse.ArgumentParser(
+        description="Viralytics Cloud Run Multimodal Feature Extractor"
+    )
     parser.add_argument("--bucket", type=str, default=None, help="GCS bucket name")
     parser.add_argument("--posts_parquet", type=str, default="data/processed/posts_clean.parquet")
     parser.add_argument("--output_dir", type=str, default="ml/features")
     parser.add_argument("--shard_size", type=int, default=500)
-    parser.add_argument("--limit", type=int, default=None, help="Limit number of videos (for testing)")
-    parser.add_argument("--audio_only", action="store_true", help="Only re-extract Whisper/audio features (upgrade pass)")
-    parser.add_argument("--whisper_model", type=str, default=None, help="Whisper model size (tiny/base/small)")
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Limit number of videos (for testing)"
+    )
+    parser.add_argument(
+        "--audio_only",
+        action="store_true",
+        help="Only re-extract Whisper/audio features (upgrade pass)",
+    )
+    parser.add_argument(
+        "--whisper_model", type=str, default=None, help="Whisper model size (tiny/base/small)"
+    )
     args = parser.parse_args()
 
     run_cloud_extraction(

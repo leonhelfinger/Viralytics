@@ -23,11 +23,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from utils.config import gcs_processed_bucket, service_account_credentials, video_concurrency  # noqa: E402
 from src.video.upload import load_posts, run_pipeline  # noqa: E402
+from utils.config import (  # noqa: E402
+    gcs_processed_bucket,
+    service_account_credentials,
+    video_concurrency,
+)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse command-line arguments for the video ingestion pipeline."""
     parser = argparse.ArgumentParser(
         description="Scrape short-form videos, transcode to 480p and upload to GCS."
     )
@@ -109,6 +114,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the configured video download, transcode, and upload pipeline."""
     args = parse_args(argv)
 
     if not args.dry_run:
@@ -116,7 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         if creds_path is None or not creds_path.is_file():
             print(
                 f"\n[ERROR] Service account key file not found: {creds_path}\n"
-                f"Please place your GCP service account JSON key in '{creds_path or 'config/le-wagon-2303-service-account.json'}'\n"
+                f"Please place your GCP service account JSON key in "
+                f"'{creds_path or 'config/service-account.json'}'\n"
                 f"or update GOOGLE_APPLICATION_CREDENTIALS in your .env file.\n"
             )
             return 1

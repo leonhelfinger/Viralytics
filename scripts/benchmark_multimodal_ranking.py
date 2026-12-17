@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-import joblib
 import os
 import time
 from pathlib import Path
+
+import joblib
 import numpy as np
 import pandas as pd
 
@@ -30,7 +31,7 @@ def select_stratified_sample(df_targets: pd.DataFrame, n_per_platform: int = 100
     resolver = VideoFileResolver()
     labeled_with_video = []
 
-    for idx, row in df_targets.iterrows():
+    for _, row in df_targets.iterrows():
         vfile = resolver.resolve(row.get("platform"), row.get("url"), row.get("post_id"))
         if vfile and row.get("is_labeled") == 1:
             row_copy = row.copy()
@@ -48,7 +49,9 @@ def select_stratified_sample(df_targets: pd.DataFrame, n_per_platform: int = 100
             indices = np.linspace(0, len(df_p) - 1, n_per_platform, dtype=int)
             sample_rows.append(df_p.iloc[indices])
 
-    sampled_df = pd.concat(sample_rows, ignore_index=True).sort_values("year").reset_index(drop=True)
+    sampled_df = (
+        pd.concat(sample_rows, ignore_index=True).sort_values("year").reset_index(drop=True)
+    )
     return sampled_df
 
 
@@ -70,25 +73,57 @@ def extract_features_for_configs(df_sample: pd.DataFrame) -> dict[str, pd.DataFr
         published_at = row.get("published_at")
 
         # 1. Text-only
-        text_feats = extract_text_meta_features(content=content, platform=plat, duration_s=15.0, published_at=published_at, year=year)
+        text_feats = extract_text_meta_features(
+            content=content, platform=plat, duration_s=15.0, published_at=published_at, year=year
+        )
         text_dict = {f"text_emb_{i}": v for i, v in enumerate(text_feats["text_embedding"])}
-        for k in ["char_count", "word_count", "emoji_count", "hashtag_count", "uppercase_ratio", "sentiment_score", "is_weekend"]:
+        for k in [
+            "char_count",
+            "word_count",
+            "emoji_count",
+            "hashtag_count",
+            "uppercase_ratio",
+            "sentiment_score",
+            "is_weekend",
+        ]:
             text_dict[k] = float(text_feats.get(k, 0.0))
         text_records.append(text_dict)
 
         # 2. Text + Handcrafted Histogram
-        hist_feats = extract_visual_features(vpath, embedder="histogram", embedding_dim=128) if vpath else extract_visual_features("", embedder="histogram")
+        hist_feats = (
+            extract_visual_features(vpath, embedder="histogram", embedding_dim=128)
+            if vpath
+            else extract_visual_features("", embedder="histogram")
+        )
         hist_dict = dict(text_dict)
-        for k in ["hook_motion_score", "hook_visual_intensity", "scene_cut_count", "avg_brightness", "avg_contrast", "duration_s"]:
+        for k in [
+            "hook_motion_score",
+            "hook_visual_intensity",
+            "scene_cut_count",
+            "avg_brightness",
+            "avg_contrast",
+            "duration_s",
+        ]:
             hist_dict[k] = float(hist_feats.get(k, 0.0))
         for i, v in enumerate(hist_feats["visual_embedding_mean"]):
             hist_dict[f"hist_mean_{i}"] = float(v)
         hist_records.append(hist_dict)
 
         # 3. Text + CLIP ViT-B/32
-        clip_feats = extract_visual_features(vpath, embedder="clip_vit_b32", embedding_dim=512) if vpath else extract_visual_features("", embedder="clip_vit_b32")
+        clip_feats = (
+            extract_visual_features(vpath, embedder="clip_vit_b32", embedding_dim=512)
+            if vpath
+            else extract_visual_features("", embedder="clip_vit_b32")
+        )
         clip_dict = dict(text_dict)
-        for k in ["hook_motion_score", "hook_visual_intensity", "scene_cut_count", "avg_brightness", "avg_contrast", "duration_s"]:
+        for k in [
+            "hook_motion_score",
+            "hook_visual_intensity",
+            "scene_cut_count",
+            "avg_brightness",
+            "avg_contrast",
+            "duration_s",
+        ]:
             clip_dict[k] = float(clip_feats.get(k, 0.0))
         for i, v in enumerate(clip_feats["visual_embedding_mean"]):
             clip_dict[f"clip_mean_{i}"] = float(v)
@@ -101,7 +136,19 @@ def extract_features_for_configs(df_sample: pd.DataFrame) -> dict[str, pd.DataFr
         # 4. Text + CLIP + Audio (Whisper)
         audio_feats = extract_audio_features(vpath) if vpath else extract_audio_features("")
         full_dict = dict(clip_dict)
-        for k in ["has_audio", "has_speech_hook", "has_transcript", "transcript_word_count", "wpm", "speech_fraction", "rms_energy_mean", "rms_energy_std", "hook_rms_energy", "audio_dynamics_db", "audio_duration_s"]:
+        for k in [
+            "has_audio",
+            "has_speech_hook",
+            "has_transcript",
+            "transcript_word_count",
+            "wpm",
+            "speech_fraction",
+            "rms_energy_mean",
+            "rms_energy_std",
+            "hook_rms_energy",
+            "audio_dynamics_db",
+            "audio_duration_s",
+        ]:
             full_dict[k] = float(audio_feats.get(k, 0.0))
         full_multimodal_records.append(full_dict)
 
@@ -176,7 +223,9 @@ def run_full_benchmark():
     df_targets = build_target_dataframe(df_posts)
 
     sampled_df = select_stratified_sample(df_targets, n_per_platform=25)
-    print(f"Stratified benchmark sample selected: {len(sampled_df)} posts (FB: {sum(sampled_df['platform']=='FB')}, IG: {sum(sampled_df['platform']=='IG')}, TT: {sum(sampled_df['platform']=='TT')}, YT: {sum(sampled_df['platform']=='YT')})")
+    print(
+        f"Stratified benchmark sample selected: {len(sampled_df)} posts (FB: {sum(sampled_df['platform'] == 'FB')}, IG: {sum(sampled_df['platform'] == 'IG')}, TT: {sum(sampled_df['platform'] == 'TT')}, YT: {sum(sampled_df['platform'] == 'YT')})"
+    )
 
     if cache_path.exists():
         print(f"Loading cached feature extractions from {cache_path}...")
@@ -189,24 +238,36 @@ def run_full_benchmark():
     results = {}
 
     print("\n--- Running Evaluation: 1. Text-Only Baseline (HistGB) ---")
-    results["1_text_only"] = evaluate_configuration(feat_dfs["text_only"], sampled_df, use_ranking_model=False)
+    results["1_text_only"] = evaluate_configuration(
+        feat_dfs["text_only"], sampled_df, use_ranking_model=False
+    )
 
     print("\n--- Running Evaluation: 2. Text + Handcrafted Visual Histogram (HistGB) ---")
-    results["2_text_histogram"] = evaluate_configuration(feat_dfs["text_histogram"], sampled_df, use_ranking_model=False)
+    results["2_text_histogram"] = evaluate_configuration(
+        feat_dfs["text_histogram"], sampled_df, use_ranking_model=False
+    )
 
     print("\n--- Running Evaluation: 3. Text + Pretrained CLIP ViT-B/32 (HistGB) ---")
-    results["3_text_clip"] = evaluate_configuration(feat_dfs["text_clip"], sampled_df, use_ranking_model=False)
+    results["3_text_clip"] = evaluate_configuration(
+        feat_dfs["text_clip"], sampled_df, use_ranking_model=False
+    )
 
     print("\n--- Running Evaluation: 4. Text + CLIP + Whisper Audio (HistGB) ---")
-    results["4_text_clip_audio"] = evaluate_configuration(feat_dfs["text_clip_audio"], sampled_df, use_ranking_model=False)
+    results["4_text_clip_audio"] = evaluate_configuration(
+        feat_dfs["text_clip_audio"], sampled_df, use_ranking_model=False
+    )
 
     print("\n--- Running Evaluation: 5. Text + CLIP + Whisper Audio + XGBRanker (LambdaMART) ---")
-    results["5_text_clip_audio_ranking"] = evaluate_configuration(feat_dfs["text_clip_audio"], sampled_df, use_ranking_model=True)
+    results["5_text_clip_audio_ranking"] = evaluate_configuration(
+        feat_dfs["text_clip_audio"], sampled_df, use_ranking_model=True
+    )
 
     print("\n" + "=" * 90)
     print("📊 MINIONSOS MULTIMODAL FEATURE & RANKING BENCHMARK RESULTS")
     print("=" * 90)
-    print(f"{'Configuration':<38} | {'Spearman ρ':<11} | {'NDCG@3':<8} | {'NDCG@5':<8} | {'MAE':<7} | {'R²':<7}")
+    print(
+        f"{'Configuration':<38} | {'Spearman ρ':<11} | {'NDCG@3':<8} | {'NDCG@5':<8} | {'MAE':<7} | {'R²':<7}"
+    )
     print("-" * 90)
 
     for name, m in results.items():
@@ -217,7 +278,9 @@ def run_full_benchmark():
             "4_text_clip_audio": "4. Text + CLIP + Audio (HistGB)",
             "5_text_clip_audio_ranking": "5. Text + CLIP + Audio + XGBRanker",
         }.get(name, name)
-        print(f"{disp_name:<38} | {m['spearman_rho']:>11.4f} | {m['ndcg_3']:>8.4f} | {m['ndcg_5']:>8.4f} | {m['mae']:>7.4f} | {m['r2']:>7.4f}")
+        print(
+            f"{disp_name:<38} | {m['spearman_rho']:>11.4f} | {m['ndcg_3']:>8.4f} | {m['ndcg_5']:>8.4f} | {m['mae']:>7.4f} | {m['r2']:>7.4f}"
+        )
     print("=" * 90)
 
     out_file = PROJECT_ROOT / "data" / "ml" / "evaluation" / "multimodal_ranking_benchmark.json"

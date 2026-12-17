@@ -20,36 +20,55 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VENV_PY = ROOT / ".venv" / "bin" / "python"
-CREDS = ROOT / "config" / "le-wagon-2303-service-account.json"
-EXEC = "minions-feature-extraction-m8hnv"
-REGION = "asia-southeast2"
-TASK_COUNT = 8
+sys.path.insert(0, str(ROOT))
+
+from utils.config import get_env, get_int_env, service_account_credentials  # noqa: E402
+
+PYTHON = sys.executable
+EXEC = get_env("CLOUD_RUN_EXECUTION")
+REGION = get_env("GCP_REGION")
+TASK_COUNT = get_int_env("CLOUD_RUN_TASK_COUNT", 8)
 
 
 def log(msg: str) -> None:
-    print(f"[{datetime.now(timezone.utc).strftime('%H:%M:%S')}Z] {msg}", flush=True)
+    print(f"[{datetime.now(UTC).strftime('%H:%M:%S')}Z] {msg}", flush=True)
 
 
 def execution_status() -> dict:
     env = dict(os.environ)
-    env["CLOUDSDK_CONFIG"] = str(ROOT / ".gcloud-config")
     out = subprocess.run(
-        ["gcloud", "beta", "run", "jobs", "executions", "describe", EXEC,
-         "--region", REGION, "--format=json"],
-        env=env, capture_output=True, text=True, timeout=90,
+        [
+            "gcloud",
+            "beta",
+            "run",
+            "jobs",
+            "executions",
+            "describe",
+            EXEC,
+            "--region",
+            REGION,
+            "--format=json",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=90,
     )
+    if out.returncode != 0:
+        raise RuntimeError(f"gcloud execution lookup failed: {out.stderr.strip()}")
     return json.loads(out.stdout).get("status", {})
 
 
 def run_step(name: str, cmd: list[str]) -> None:
     log(f"RUN {name}: {' '.join(cmd)}")
     env = dict(os.environ)
-    env["GOOGLE_APPLICATION_CREDENTIALS"] = str(CREDS)
+    credentials = service_account_credentials()
+    if credentials is not None:
+        env["GOOGLE_APPLICATION_CREDENTIALS"] = str(credentials)
     env["OMP_NUM_THREADS"] = "1"
     r = subprocess.run(cmd, cwd=ROOT, env=env)
     if r.returncode != 0:
@@ -76,14 +95,19 @@ def main() -> None:
 
     # Safety net: back up current production models before retrain overwrites them.
     models = ROOT / "data" / "ml" / "models"
-    backup = ROOT / "data" / "ml" / f"models_backup_v1_tiny_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+    backup = (
+        ROOT
+        / "data"
+        / "ml"
+        / f"models_backup_v1_tiny_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}"
+    )
     if models.is_dir() and not backup.is_dir():
         shutil.copytree(models, backup)
         log(f"Backed up models -> {backup.name}")
 
-    run_step("merge", [str(VENV_PY), "scripts/merge_audio_upgrade.py"])
-    run_step("retrain", [str(VENV_PY), "scripts/retrain_real_features.py"])
-    run_step("drift-baseline", [str(VENV_PY), "scripts/build_drift_baseline.py"])
+    run_step("merge", [PYTHON, "scripts/merge_audio_upgrade.py"])
+    run_step("retrain", [PYTHON, "scripts/retrain_real_features.py"])
+    run_step("drift-baseline", [PYTHON, "scripts/build_drift_baseline.py"])
     log("DONE: merge + retrain + drift-baseline complete.")
 
 

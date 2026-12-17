@@ -8,11 +8,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st
+
 from utils.config import gcs_processed_bucket
 from utils.gcs import list_existing_objects
 
 st.set_page_config(
-    page_title="MinionsScout — Pipeline Center",
+    page_title="Viralytics — Pipeline Center",
     page_icon="🍌",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -22,7 +23,7 @@ st.markdown(
     """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
-    
+
     .stApp {
         background-color: #F8F6F0;
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -36,7 +37,7 @@ st.markdown(
     header[data-testid="stHeader"] { background: transparent; }
     .block-container { padding-top: 1.5rem; padding-bottom: 2rem; max-width: 1180px; }
 
-    /* Minions Electric Yellow Banner */
+    /* Viralytics Electric Yellow Banner */
     .hero-banner {
         background: linear-gradient(135deg, #FFE01B 0%, #F5C518 45%, #E5A800 100%);
         border-radius: 24px;
@@ -131,7 +132,7 @@ st.markdown(
         font-weight: 600;
     }
     .apple-table tr:last-child td { border-bottom: none; }
-    
+
     .table-tag {
         font-size: 11px;
         font-weight: 700;
@@ -161,8 +162,10 @@ if "smooth_vpm" not in st.session_state:
 if "smooth_seconds_left" not in st.session_state:
     st.session_state["smooth_seconds_left"] = None
 
+
 @st.cache_data(ttl=2)
-def fetch_data():
+def fetch_data() -> tuple[dict[str, int], set[str], list[str]]:
+    """Fetch platform counts and recent video names from GCS."""
     objs = list_existing_objects(bucket, prefix="videos/")
     counts = {
         "facebook": sum(1 for o in objs if "videos/facebook/" in o),
@@ -170,8 +173,11 @@ def fetch_data():
         "tiktok": sum(1 for o in objs if "videos/tiktok/" in o),
         "youtube": sum(1 for o in objs if "videos/youtube/" in o),
     }
-    recent = [o.replace("videos/", "") for o in sorted(objs, reverse=True) if o.endswith(".mp4")][:5]
+    recent = [o.replace("videos/", "") for o in sorted(objs, reverse=True) if o.endswith(".mp4")][
+        :5
+    ]
     return counts, objs, recent
+
 
 counts, _, recent_files = fetch_data()
 
@@ -207,28 +213,32 @@ delta_time = max(1.0, now - ref_time)
 if delta_count > 0 and delta_time > 5.0:
     raw_vps = delta_count / delta_time
     raw_vpm = raw_vps * 60.0
-    
+
     alpha = 0.15
     if st.session_state["smooth_vpm"] is None:
         st.session_state["smooth_vpm"] = raw_vpm
     else:
-        st.session_state["smooth_vpm"] = (alpha * raw_vpm) + ((1.0 - alpha) * st.session_state["smooth_vpm"])
-    
+        st.session_state["smooth_vpm"] = (alpha * raw_vpm) + (
+            (1.0 - alpha) * st.session_state["smooth_vpm"]
+        )
+
     smooth_vpm = st.session_state["smooth_vpm"]
     smooth_vps = max(0.01, smooth_vpm / 60.0)
     raw_seconds_left = meta_remaining / smooth_vps
-    
+
     if st.session_state["smooth_seconds_left"] is None:
         st.session_state["smooth_seconds_left"] = raw_seconds_left
     else:
-        st.session_state["smooth_seconds_left"] = (0.10 * raw_seconds_left) + (0.90 * st.session_state["smooth_seconds_left"])
-    
+        st.session_state["smooth_seconds_left"] = (0.10 * raw_seconds_left) + (
+            0.90 * st.session_state["smooth_seconds_left"]
+        )
+
     smooth_seconds = st.session_state["smooth_seconds_left"]
     eta_dt = datetime.now() + timedelta(seconds=smooth_seconds)
-    
+
     hours = int(smooth_seconds // 3600)
     minutes = int((smooth_seconds % 3600) // 60)
-    
+
     eta_val = eta_dt.strftime("%H:%M")
     eta_cap = f"in ~{hours}h {minutes}m (EMA stabilized)"
     vpm_val = round(smooth_vpm, 1)
@@ -248,7 +258,7 @@ st.markdown(
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 22px;">🍌</span>
-            <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #111111;">MinionsScout</span>
+            <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #111111;">Viralytics</span>
         </div>
         <span style="background: rgba(17,17,17,0.12); padding: 5px 12px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #111111;">
             ● 2 WORKERS LIVE (10 THREADS)
@@ -310,7 +320,7 @@ with c4:
     <div class="editorial-card">
         <div class="subhead">GCS Target Bucket</div>
         <div class="metric-value" style="font-size: 18px; font-weight: 700; color: #111111; padding-top: 6px;">{bucket}</div>
-        <div class="metric-caption">asia-southeast2 • standard</div>
+        <div class="metric-caption">Cloud Run • standard</div>
     </div>
     """,
         unsafe_allow_html=True,
@@ -352,7 +362,7 @@ with col_fb:
         </div>
         <div style="margin-top: 14px;">
             <span class="metric-value">{fb_count:,}</span>
-            <span style="color: #737373; font-size: 14px; font-weight: 500;"> / {TOTAL_TARGETS['facebook']:,}</span>
+            <span style="color: #737373; font-size: 14px; font-weight: 500;"> / {TOTAL_TARGETS["facebook"]:,}</span>
         </div>
         <div style="font-size: 12px; color: #737373; margin-top: 2px;">{fb_rem:,} videos remaining</div>
         <div class="progress-track">
@@ -376,7 +386,7 @@ with col_ig:
         </div>
         <div style="margin-top: 14px;">
             <span class="metric-value">{ig_count:,}</span>
-            <span style="color: #737373; font-size: 14px; font-weight: 500;"> / {TOTAL_TARGETS['instagram']:,}</span>
+            <span style="color: #737373; font-size: 14px; font-weight: 500;"> / {TOTAL_TARGETS["instagram"]:,}</span>
         </div>
         <div style="font-size: 12px; color: #737373; margin-top: 2px;">{ig_rem:,} videos remaining</div>
         <div class="progress-track">
@@ -393,8 +403,8 @@ with col_ig:
 t_col1, t_col2 = st.columns(2)
 
 with t_col1:
-    tt_pct = (counts['tiktok'] / TOTAL_TARGETS['tiktok']) * 100
-    yt_pct = (counts['youtube'] / TOTAL_TARGETS['youtube']) * 100
+    tt_pct = (counts["tiktok"] / TOTAL_TARGETS["tiktok"]) * 100
+    yt_pct = (counts["youtube"] / TOTAL_TARGETS["youtube"]) * 100
     st.markdown(
         f"""
     <div class="editorial-card">
@@ -412,25 +422,25 @@ with t_col1:
                 <tr>
                     <td>Facebook</td>
                     <td>{fb_count:,}</td>
-                    <td style="color: #737373;">{TOTAL_TARGETS['facebook']:,}</td>
+                    <td style="color: #737373;">{TOTAL_TARGETS["facebook"]:,}</td>
                     <td style="color: #D97706; font-weight: 700;">{fb_pct:.1f}%</td>
                 </tr>
                 <tr>
                     <td>Instagram</td>
                     <td>{ig_count:,}</td>
-                    <td style="color: #737373;">{TOTAL_TARGETS['instagram']:,}</td>
+                    <td style="color: #737373;">{TOTAL_TARGETS["instagram"]:,}</td>
                     <td style="color: #D97706; font-weight: 700;">{ig_pct:.1f}%</td>
                 </tr>
                 <tr>
                     <td>TikTok</td>
-                    <td>{counts['tiktok']:,}</td>
-                    <td style="color: #737373;">{TOTAL_TARGETS['tiktok']:,}</td>
+                    <td>{counts["tiktok"]:,}</td>
+                    <td style="color: #737373;">{TOTAL_TARGETS["tiktok"]:,}</td>
                     <td style="color: #111111;">{tt_pct:.1f}%</td>
                 </tr>
                 <tr>
                     <td>YouTube</td>
-                    <td>{counts['youtube']:,}</td>
-                    <td style="color: #737373;">{TOTAL_TARGETS['youtube']:,}</td>
+                    <td>{counts["youtube"]:,}</td>
+                    <td style="color: #737373;">{TOTAL_TARGETS["youtube"]:,}</td>
                     <td style="color: #111111;">{yt_pct:.1f}%</td>
                 </tr>
             </tbody>
@@ -441,10 +451,16 @@ with t_col1:
     )
 
 with t_col2:
-    recent_rows = "".join([
-        f'<tr><td style="font-family: monospace; font-size: 12px; color: #444444;">{r}</td><td style="text-align: right;"><span class="table-tag">480p Ready</span></td></tr>'
-        for r in recent_files
-    ]) if recent_files else '<tr><td colspan="2" style="color: #737373;">Loading uploads...</td></tr>'
+    recent_rows = (
+        "".join(
+            [
+                f'<tr><td style="font-family: monospace; font-size: 12px; color: #444444;">{r}</td><td style="text-align: right;"><span class="table-tag">480p Ready</span></td></tr>'
+                for r in recent_files
+            ]
+        )
+        if recent_files
+        else '<tr><td colspan="2" style="color: #737373;">Loading uploads...</td></tr>'
+    )
 
     st.markdown(
         f"""
@@ -472,7 +488,7 @@ with t_col2:
 st.markdown(
     f"""
 <div style="text-align: center; font-size: 11px; color: #888888; margin-top: 20px; font-weight: 500;">
-    MinionsScout • Minions Electric Yellow Edition • Last Ping: {datetime.now().strftime('%H:%M:%S')}
+    Viralytics • Viralytics Electric Yellow Edition • Last Ping: {datetime.now().strftime("%H:%M:%S")}
 </div>
 """,
     unsafe_allow_html=True,

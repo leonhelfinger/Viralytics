@@ -1,0 +1,38 @@
+# Tool configuration. The application is run from the repository root and is
+# intentionally not packaged as a PyPI distribution at this stage.
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: requires optional ML packages, network access, or private local artifacts",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["notebooks", "deploy/serving/context"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+# The formatter owns line wrapping; long URLs and docstring code blocks are valid.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "utils"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["src", "utils"]
+branch = true
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]

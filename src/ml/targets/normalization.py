@@ -103,7 +103,7 @@ def _fit_zscore_stats(
 
         reg_mean = (n * mu_g + lam * mu_p) / (n + lam)
         dof = max(0.0, n - 1.0)
-        reg_var = (dof * (s_g ** 2) + lam * (s_p ** 2)) / (dof + lam)
+        reg_var = (dof * (s_g**2) + lam * (s_p**2)) / (dof + lam)
         reg_std = math.sqrt(max(1e-4, reg_var))
 
         # Fallback to prior std if group is tiny or has ~0 variance.
@@ -200,10 +200,12 @@ def fit_target_normalization(df: pd.DataFrame) -> dict[str, Any]:
     z_views = _fit_zscore_stats(df, "target_views_log", group_keys)
 
     # Percentile reference: the fitted engagement z-score distribution per platform.
-    tmp = pd.DataFrame({
-        "platform": df["platform"],
-        "z": _apply_zscore(df, z_er),
-    })
+    tmp = pd.DataFrame(
+        {
+            "platform": df["platform"],
+            "z": _apply_zscore(df, z_er),
+        }
+    )
     pct_ref: dict[str, np.ndarray] = {}
     for plat, grp in tmp.groupby("platform"):
         arr = grp["z"].dropna().to_numpy(dtype=np.float64)
@@ -283,14 +285,30 @@ def build_target_dataframe(
     """
     out = df.copy()
 
-    views = pd.to_numeric(out["views"], errors="coerce") if "views" in out.columns else pd.Series(np.nan, index=out.index)
-    hours = pd.to_numeric(out["hours"], errors="coerce").fillna(0.0) if "hours" in out.columns else pd.Series(0.0, index=out.index)
-    duration_s = pd.to_numeric(out["duration_s"], errors="coerce").fillna(30.0) if "duration_s" in out.columns else pd.Series(30.0, index=out.index)
+    views = (
+        pd.to_numeric(out["views"], errors="coerce")
+        if "views" in out.columns
+        else pd.Series(np.nan, index=out.index)
+    )
+    hours = (
+        pd.to_numeric(out["hours"], errors="coerce").fillna(0.0)
+        if "hours" in out.columns
+        else pd.Series(0.0, index=out.index)
+    )
+    duration_s = (
+        pd.to_numeric(out["duration_s"], errors="coerce").fillna(30.0)
+        if "duration_s" in out.columns
+        else pd.Series(30.0, index=out.index)
+    )
 
     if "engagement" in out.columns:
         engagement = pd.to_numeric(out["engagement"], errors="coerce")
     else:
-        eng_parts = [pd.to_numeric(out[col], errors="coerce") for col in ["likes", "comments", "shares", "saves"] if col in out.columns]
+        eng_parts = [
+            pd.to_numeric(out[col], errors="coerce")
+            for col in ["likes", "comments", "shares", "saves"]
+            if col in out.columns
+        ]
         engagement = sum(eng_parts) if eng_parts else pd.Series(np.nan, index=out.index)
 
     labeled = engagement.notna() & views.notna() & (views > 0)
@@ -300,7 +318,9 @@ def build_target_dataframe(
     engagement_rate = pd.Series(np.nan, index=out.index, dtype="float64")
     engagement_rate[labeled] = (engagement[labeled] / views[labeled]).astype("float64")
     out["engagement_rate"] = engagement_rate
-    out["retention_proxy"] = compute_retention_proxy(hours=hours, views=views, duration_s=duration_s)
+    out["retention_proxy"] = compute_retention_proxy(
+        hours=hours, views=views, duration_s=duration_s
+    )
     out["target_views_log"] = log_transform_series(views)
     out["target_engagement_log"] = log_transform_series(engagement)
     out["target_er_log"] = log_transform_series(out["engagement_rate"] * 100.0)

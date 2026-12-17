@@ -50,14 +50,16 @@ def test_log_transform_series():
 
 
 def test_build_target_dataframe():
-    df = pd.DataFrame({
-        "platform": ["TT", "TT", "FB", "FB"],
-        "page": ["AB", "AB", "AB", "AB"],
-        "views": [10000, 50000, 500, 2000],
-        "engagement": [500, 4000, 50, 150],
-        "hours": [5.0, 30.0, 0.5, 2.0],
-        "duration_s": [30.0, 30.0, 30.0, 30.0],
-    })
+    df = pd.DataFrame(
+        {
+            "platform": ["TT", "TT", "FB", "FB"],
+            "page": ["AB", "AB", "AB", "AB"],
+            "views": [10000, 50000, 500, 2000],
+            "engagement": [500, 4000, 50, 150],
+            "hours": [5.0, 30.0, 0.5, 2.0],
+            "duration_s": [30.0, 30.0, 30.0, 30.0],
+        }
+    )
 
     out = build_target_dataframe(df)
     assert "engagement_rate" in out.columns
@@ -81,16 +83,17 @@ def test_normalization_fits_on_train_without_lookahead():
     distribution, not their own.
     """
     n = 60
-    rng = np.random.default_rng(0)
-    df = pd.DataFrame({
-        "platform": ["FB"] * n,
-        "page": ["P1"] * n,
-        "year": np.repeat([2022, 2023, 2024], 20),
-        "views": (1000 * (1 + np.arange(n) * 0.05)).astype(float),
-        "engagement": (100 * (1 + np.arange(n) * 0.10)).astype(float),
-        "hours": np.full(n, 1.0),
-        "duration_s": np.full(n, 30.0),
-    })
+    df = pd.DataFrame(
+        {
+            "platform": ["FB"] * n,
+            "page": ["P1"] * n,
+            "year": np.repeat([2022, 2023, 2024], 20),
+            "views": (1000 * (1 + np.arange(n) * 0.05)).astype(float),
+            "engagement": (100 * (1 + np.arange(n) * 0.10)).astype(float),
+            "hours": np.full(n, 1.0),
+            "duration_s": np.full(n, 30.0),
+        }
+    )
 
     # Leaky: fit + apply on the FULL dataset in one shot.
     leaky = build_target_dataframe(df)
@@ -105,8 +108,16 @@ def test_normalization_fits_on_train_without_lookahead():
     # The leak-free test labels must differ from the leaky ones (leak removal
     # actually changes the labels), and the leak-free z-score of test rows is
     # centered on the train distribution, not zero-mean over test itself.
-    leaky_test = leaky[leaky["is_labeled"] == 1].sort_values("year").reset_index(drop=True).iloc[n_train:].reset_index(drop=True)
-    assert not np.allclose(leaky_test["target_er_zscore"].to_numpy(), test["target_er_zscore"].to_numpy(), atol=1e-6)
+    leaky_test = (
+        leaky[leaky["is_labeled"] == 1]
+        .sort_values("year")
+        .reset_index(drop=True)
+        .iloc[n_train:]
+        .reset_index(drop=True)
+    )
+    assert not np.allclose(
+        leaky_test["target_er_zscore"].to_numpy(), test["target_er_zscore"].to_numpy(), atol=1e-6
+    )
 
     # Outputs must be finite and percentile bounded.
     assert not test["target_er_zscore"].isna().any()
@@ -116,15 +127,17 @@ def test_normalization_fits_on_train_without_lookahead():
 def test_fit_apply_reference_is_reusable():
     """A fitted reference applies identically to any split (train/val/test)."""
     rng = np.random.default_rng(1)
-    df = pd.DataFrame({
-        "platform": rng.choice(["FB", "IG"], 40),
-        "page": rng.choice(["P1", "P2"], 40),
-        "year": np.repeat([2022, 2023, 2024, 2025], 10),
-        "views": rng.uniform(100, 5000, 40),
-        "engagement": rng.uniform(10, 400, 40),
-        "hours": np.full(40, 1.0),
-        "duration_s": np.full(40, 30.0),
-    })
+    df = pd.DataFrame(
+        {
+            "platform": rng.choice(["FB", "IG"], 40),
+            "page": rng.choice(["P1", "P2"], 40),
+            "year": np.repeat([2022, 2023, 2024, 2025], 10),
+            "views": rng.uniform(100, 5000, 40),
+            "engagement": rng.uniform(10, 400, 40),
+            "hours": np.full(40, 1.0),
+            "duration_s": np.full(40, 30.0),
+        }
+    )
     raw = build_target_dataframe(df, normalize=False)
     raw = raw[raw["is_labeled"] == 1].reset_index(drop=True)
     ref = fit_target_normalization(raw)

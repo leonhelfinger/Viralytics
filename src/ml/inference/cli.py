@@ -1,19 +1,35 @@
-"""CLI entry point for MinionsOS Video Scoring & Viral Optimization."""
+"""CLI entry point for Viralytics Video Scoring & Viral Optimization."""
 
 from __future__ import annotations
 
 import argparse
 import json
 
-from src.ml.inference.predictor import MinionsOSPredictor
+from src.ml.inference.predictor import ViralyticsPredictor
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="MinionsOS Pre-Publish Video Scoring & Optimization CLI")
-    parser.add_argument("--video", "-v", type=str, default=None, help="Path to local video MP4 file")
-    parser.add_argument("--caption", "-c", type=str, default="", help="Proposed caption text or title")
-    parser.add_argument("--platform", "-p", type=str, default="IG", choices=["YT", "TT", "IG", "FB", "youtube", "tiktok", "instagram", "facebook"], help="Target social media platform")
-    parser.add_argument("--duration", "-d", type=float, default=None, help="Video duration in seconds")
+    """Parse arguments, score a caption/video, and print a report or raw JSON."""
+    parser = argparse.ArgumentParser(
+        description="Viralytics Pre-Publish Video Scoring & Optimization CLI"
+    )
+    parser.add_argument(
+        "--video", "-v", type=str, default=None, help="Path to local video MP4 file"
+    )
+    parser.add_argument(
+        "--caption", "-c", type=str, default="", help="Proposed caption text or title"
+    )
+    parser.add_argument(
+        "--platform",
+        "-p",
+        type=str,
+        default="IG",
+        choices=["YT", "TT", "IG", "FB", "youtube", "tiktok", "instagram", "facebook"],
+        help="Target social media platform",
+    )
+    parser.add_argument(
+        "--duration", "-d", type=float, default=None, help="Video duration in seconds"
+    )
     parser.add_argument("--json", action="store_true", help="Output raw JSON response")
 
     args = parser.parse_args()
@@ -22,7 +38,7 @@ def main() -> None:
     plat_map = {"youtube": "YT", "tiktok": "TT", "instagram": "IG", "facebook": "FB"}
     plat = plat_map.get(args.platform.lower(), args.platform.upper())
 
-    predictor = MinionsOSPredictor()
+    predictor = ViralyticsPredictor()
     result = predictor.predict_video(
         video_path=args.video,
         caption=args.caption,
@@ -35,11 +51,11 @@ def main() -> None:
         return
 
     print("\n" + "=" * 60)
-    print(f"🍌 MinionsOS Pre-Publish Video Optimization Report ({plat})")
+    print(f"🍌 Viralytics Pre-Publish Video Optimization Report ({plat})")
     print("=" * 60)
     print(f"🎯 Predicted Virality Percentile: {result['predicted_virality_percentile']:.1f}%")
     print(f"📈 Engagement Z-Score:           {result['predicted_engagement_zscore']:+.2f} σ")
-    print(f"🔥 Top-Performer Probability:     {result['top_performer_probability']*100:.1f}%")
+    print(f"🔥 Top-Performer Probability:     {result['top_performer_probability'] * 100:.1f}%")
     print("-" * 60)
 
     recs = result.get("recommendations", {})

@@ -1,8 +1,28 @@
 # Changelog
 
-All notable changes to MinionsOS, newest first. The project moved from the
+All notable changes to Viralytics, newest first. The project moved from the
 original `social-media-optimizer` repository to this one during the production
 hardening phase.
+
+## Unreleased — Open-source readiness
+
+- Replaced the notebook-embedded Gemini API key with environment lookups, cleared
+  all saved notebook outputs, removed personal absolute paths and empty
+  notebooks, and renamed remaining exploratory notebooks descriptively.
+- Required `MINIONS_API_KEY` for the inference API; added constant-time key
+  checks, request-size and field validation, CORS allowlisting, exception
+  sanitisation, bounded video inputs, and path/bucket allowlists.
+- Removed project ID, bucket, region, and service-account defaults from config
+  and operational scripts; required configuration is now environment-driven and
+  documented in `.env.example`.
+- Hardened Git, Cloud Build, and Docker ignore rules, made the serving image run
+  non-root, and replaced `eval`-based Cloud Run deployment commands.
+- Added a fail-closed typed config module, input limits for published-at and
+  duration, pinned CLIP revision, safe PyTorch state loading, and a non-security
+  MD5 hash declaration.
+- Added Ruff configuration, a pinned CI dependency set, pytest markers, an API
+  security test suite, GitHub Actions CI, Dependabot, README, MIT licence,
+  contributing guide, and security policy.
 
 ## 2026-08-31 — Production deployment
 

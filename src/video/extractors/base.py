@@ -27,6 +27,7 @@ class ResolvedMedia:
 
     @property
     def display_name(self) -> str:
+        """Return a filesystem-safe display title for the media."""
         title = (self.info.get("title") or f"{self.platform}-{self.post_id}").strip()
         return re.sub(r"[^A-Za-z0-9._-]+", "-", title)[:120]
 
@@ -54,6 +55,7 @@ def build_ydl_opts(
     outtmpl: str | None = None,
     quiet: bool = True,
 ) -> dict:
+    """Build safe, bounded yt-dlp options for resolution and download."""
     opts = {
         "quiet": quiet,
         "no_warnings": True,
@@ -84,6 +86,7 @@ class BaseExtractor(ABC):
 
     @abstractmethod
     def extract_id(self, url: str) -> str:
+        """Extract the platform's stable identifier from a post URL."""
         pass
 
     def resolve(
@@ -93,6 +96,7 @@ class BaseExtractor(ABC):
         cookies: str | None = None,
         cookies_from_browser: str | None = None,
     ) -> ResolvedMedia:
+        """Resolve a URL through yt-dlp into a platform-specific media reference."""
         import yt_dlp
 
         opts = build_ydl_opts(
@@ -125,7 +129,9 @@ class BaseExtractor(ABC):
         except MediaResolutionError:
             raise
         except Exception as exc:
-            raise MediaResolutionError(f"Failed to resolve [{self.platform_name}] {url}: {exc}") from exc
+            raise MediaResolutionError(
+                f"Failed to resolve [{self.platform_name}] {url}: {exc}"
+            ) from exc
 
     def download(
         self,
@@ -136,6 +142,7 @@ class BaseExtractor(ABC):
         cookies: str | None = None,
         cookies_from_browser: str | None = None,
     ) -> Path | None:
+        """Download the resolved media into the configured output directory."""
         import yt_dlp
 
         out_dir = Path(out_dir or video_output_dir()).expanduser().resolve()

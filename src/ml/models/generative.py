@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from utils.config import gemini_api_key, gemini_model
+
+logger = logging.getLogger("minions.models.generative")
 
 
 class GenerativeContentOptimizer:
@@ -31,6 +34,7 @@ class GenerativeContentOptimizer:
         if self.api_key:
             try:
                 from google import genai
+
                 client = genai.Client(api_key=self.api_key)
 
                 prompt = f"""You are an elite short-form video viral strategist for {platform} (TikTok/Reels/Shorts).
@@ -78,8 +82,11 @@ Respond strictly with valid JSON with the following structure:
                 elif "```" in text:
                     text = text.split("```")[1].split("```")[0].strip()
                 return json.loads(text)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Gemini optimization unavailable (%s); using heuristic fallback",
+                    type(exc).__name__,
+                )
 
         # Robust built-in heuristic fallback
         return self._generate_heuristic_recommendations(
@@ -130,7 +137,11 @@ Respond strictly with valid JSON with the following structure:
             "hook_analysis": {
                 "assessment": (
                     f"First 2 seconds motion intensity is {hook_motion_score:.2f}. "
-                    + ("Speech starts immediately, capturing attention." if has_speech_hook else "Speech is delayed; add a rapid vocal hook in the first 0.5s.")
+                    + (
+                        "Speech starts immediately, capturing attention."
+                        if has_speech_hook
+                        else "Speech is delayed; add a rapid vocal hook in the first 0.5s."
+                    )
                 ),
                 "rating_1_to_10": hook_rating,
                 "alternative_hooks": [
@@ -141,7 +152,12 @@ Respond strictly with valid JSON with the following structure:
             },
             "caption_optimization": {
                 "optimized_caption": f"{clean_cap} 👇 Which moment was your favorite? Let us know in the comments!",
-                "suggested_hashtags": [f"#{plat_lower}viral", "#shortform", "#trending", "#contentoptimization"],
+                "suggested_hashtags": [
+                    f"#{plat_lower}viral",
+                    "#shortform",
+                    "#trending",
+                    "#contentoptimization",
+                ],
             },
             "audio_pacing_advice": {
                 "pacing_feedback": pacing_fb,

@@ -1,4 +1,4 @@
-"""Multimodal feature extraction package for MinionsOS."""
+"""Multimodal feature extraction package for Viralytics."""
 
 from __future__ import annotations
 

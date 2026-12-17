@@ -1,4 +1,4 @@
-"""MinionsOS — Ergebnisse lesen & visualisieren.
+"""Viralytics — Ergebnisse lesen & visualisieren.
 
 Erzeugt aus den REALEN Artefakten im Workspace ein Set an Diagrammen, mit
 denen man (a) sieht, ob die Resultate echt sind, und (b) lernt, die Metriken
@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -56,11 +57,18 @@ def chart_walk_forward(wf: dict) -> Path:
     ax.set_xticklabels(labels)
     ax.axhline(0, color="black", lw=0.8)
     ax.set_ylabel("Metrik")
-    ax.set_title("Walk-Forward: jedes Fold = frisch trainiertes Modell, getestet auf DANN folgendem Jahr\n"
-                 "(Out-of-Time-Generalization — Werte müssen variieren, sonst fake)")
+    ax.set_title(
+        "Walk-Forward: jedes Fold = frisch trainiertes Modell, getestet auf DANN folgendem Jahr\n"
+        "(Out-of-Time-Generalization — Werte müssen variieren, sonst fake)"
+    )
     ax.legend()
     for i, f in enumerate(folds):
-        ax.annotate(f"{f['spearman_rho']:.3f}", (x[i] - w / 2, f["spearman_rho"] + 0.01), ha="center", fontsize=8)
+        ax.annotate(
+            f"{f['spearman_rho']:.3f}",
+            (x[i] - w / 2, f["spearman_rho"] + 0.01),
+            ha="center",
+            fontsize=8,
+        )
     fig.tight_layout()
     p = PLOTS / "1_walk_forward.png"
     fig.savefig(p)
@@ -91,8 +99,10 @@ def chart_configs(meta: dict) -> Path:
     ax.set_xticklabels([names[k] for k in order], rotation=12, ha="right")
     ax.axhline(0, color="black", lw=0.8)
     ax.set_ylabel("Metrik (Test n = 1.164)")
-    ax.set_title("Pooled Benchmark: welches Feature-Set bringt was?\n"
-                 "(echte CLIP-Features, nicht zero-gepadding — sonst wären alle Balken identisch)")
+    ax.set_title(
+        "Pooled Benchmark: welches Feature-Set bringt was?\n"
+        "(echte CLIP-Features, nicht zero-gepadding — sonst wären alle Balken identisch)"
+    )
     ax.legend()
     fig.tight_layout()
     p = PLOTS / "2_pooled_configs.png"
@@ -115,12 +125,14 @@ def chart_platforms() -> Path:
     x = np.arange(len(platforms))
     ax.bar(x - 0.2, prior, 0.4, label="Vorher (ehrliche Baseline)", color="#d62728", alpha=0.75)
     ax.bar(x + 0.2, spearman, 0.4, label="Jetzt (echte CLIP+Audio)", color="#2ca02c")
-    for i, (s, n) in enumerate(zip(spearman, n_test)):
+    for i, (s, n) in enumerate(zip(spearman, n_test, strict=True)):
         ax.annotate(f"{s:.3f}\n(n={n})", (x[i] + 0.2, s + 0.01), ha="center", fontsize=8)
     ax.set_xticks(x)
     ax.set_xticklabels(platforms)
     ax.set_ylabel("Spearman ρ")
-    ax.set_title("Plattform-Modelle: vorher vs. nachher\n(ein Sprung von 0.005 auf 0.36 ist nur mit ECHTEN Features möglich)")
+    ax.set_title(
+        "Plattform-Modelle: vorher vs. nachher\n(ein Sprung von 0.005 auf 0.36 ist nur mit ECHTEN Features möglich)"
+    )
     ax.legend()
     fig.tight_layout()
     p = PLOTS / "3_platforms.png"
@@ -139,10 +151,21 @@ def chart_matrix_integrity() -> Path:
         return None
     df = pd.read_parquet(mat_path)
     families = {
-        "CLIP visual (3×512)": [c for c in df.columns if c.startswith(("visual_embedding_", "hook_visual_"))],
+        "CLIP visual (3×512)": [
+            c for c in df.columns if c.startswith(("visual_embedding_", "hook_visual_"))
+        ],
         "Text-Embedding (64)": [c for c in df.columns if c.startswith("text_embedding_")],
-        "Text-Skalare": [c for c in df.columns if c in {"char_count", "word_count", "hashtag_count", "sentiment_score", "readability_fog"}],
-        "Audio-Skalare": [c for c in df.columns if c in {"wpm", "has_audio", "has_transcript", "speech_fraction", "rms_energy_mean"}],
+        "Text-Skalare": [
+            c
+            for c in df.columns
+            if c
+            in {"char_count", "word_count", "hashtag_count", "sentiment_score", "readability_fog"}
+        ],
+        "Audio-Skalare": [
+            c
+            for c in df.columns
+            if c in {"wpm", "has_audio", "has_transcript", "speech_fraction", "rms_energy_mean"}
+        ],
         "Platform-One-Hot": [c for c in df.columns if c.startswith("platform_")],
     }
     rows = {}
@@ -151,21 +174,35 @@ def chart_matrix_integrity() -> Path:
         if not cols:
             continue
         sub = df[cols].to_numpy(dtype=np.float32)
-        nonzero_share = float(np.mean(np.any(sub != 0.0, axis=1)))       # Anteil Zeilen mit Signal
-        var_cols = float(np.mean(np.nanvar(sub, axis=0) > 1e-12))        # Anteil Spalten mit Varianz
+        nonzero_share = float(np.mean(np.any(sub != 0.0, axis=1)))  # Anteil Zeilen mit Signal
+        var_cols = float(np.mean(np.nanvar(sub, axis=0) > 1e-12))  # Anteil Spalten mit Varianz
         rows[name] = (nonzero_share, var_cols)
 
     names = list(rows)
     fig, ax = plt.subplots(figsize=(8, 4))
     x = np.arange(len(names))
-    ax.bar(x - 0.2, [rows[n][0] * 100 for n in names], 0.4, label="Zeilen mit echtem Signal (%)", color="#1f77b4")
-    ax.bar(x + 0.2, [rows[n][1] * 100 for n in names], 0.4, label="Spalten mit Varianz (%)", color="#9467bd")
+    ax.bar(
+        x - 0.2,
+        [rows[n][0] * 100 for n in names],
+        0.4,
+        label="Zeilen mit echtem Signal (%)",
+        color="#1f77b4",
+    )
+    ax.bar(
+        x + 0.2,
+        [rows[n][1] * 100 for n in names],
+        0.4,
+        label="Spalten mit Varianz (%)",
+        color="#9467bd",
+    )
     ax.set_xticks(x)
     ax.set_xticklabels(names, rotation=12, ha="right")
     ax.set_ylim(0, 105)
     ax.set_ylabel("Prozent")
-    ax.set_title(f"Feature-Matrix-Integrität ({df.shape[0]:,} Zeilen × {df.shape[1]:,} Spalten)\n"
-                 "Zeilen ohne Signal = zero-gepaddete Videos; Spalten ohne Varianz wären tote Feature-Spalten")
+    ax.set_title(
+        f"Feature-Matrix-Integrität ({df.shape[0]:,} Zeilen × {df.shape[1]:,} Spalten)\n"
+        "Zeilen ohne Signal = zero-gepaddete Videos; Spalten ohne Varianz wären tote Feature-Spalten"
+    )
     ax.legend()
     fig.tight_layout()
     p = PLOTS / "4_matrix_integrity.png"
@@ -173,7 +210,9 @@ def chart_matrix_integrity() -> Path:
     plt.close(fig)
     print(f"  Matrix: {df.shape[0]:,} × {df.shape[1]:,}")
     for n in names:
-        print(f"    {n:24s} Zeilen mit Signal: {rows[n][0]*100:5.1f}% | Spalten mit Varianz: {rows[n][1]*100:5.1f}%")
+        print(
+            f"    {n:24s} Zeilen mit Signal: {rows[n][0] * 100:5.1f}% | Spalten mit Varianz: {rows[n][1] * 100:5.1f}%"
+        )
     return p
 
 
@@ -182,6 +221,7 @@ def chart_matrix_integrity() -> Path:
 # ---------------------------------------------------------------------------
 def chart_importances() -> Path:
     from src.ml.models.scoring import EngagementScoringModel
+
     path = MODELS / "minions_scoring_model.joblib"
     if not path.is_file():
         print("  [!] Produktionsmodell fehlt — Chart 5 übersprungen")
@@ -200,7 +240,9 @@ def chart_importances() -> Path:
     fig, ax = plt.subplots(figsize=(7.5, 5.5))
     ax.barh(names, vals, color="#2ca02c")
     ax.set_xlabel("relative Wichtigkeit (Permutation-basiert)")
-    ax.set_title("Top-15 Features des Produktionsmodells\n(lesbar: was treibt Engagement laut Modell wirklich?)")
+    ax.set_title(
+        "Top-15 Features des Produktionsmodells\n(lesbar: was treibt Engagement laut Modell wirklich?)"
+    )
     fig.tight_layout()
     p = PLOTS / "5_feature_importances.png"
     fig.savefig(p)
@@ -212,7 +254,9 @@ def chart_importances() -> Path:
 # 6. Forensik: Fake-Extraktion (5/13.142) vs. echte Coverage (12.718)
 # ---------------------------------------------------------------------------
 def chart_forensics() -> Path:
-    fake = _load("extraction_summary.json") if (EVAL / "extraction_summary.json").is_file() else None
+    fake = (
+        _load("extraction_summary.json") if (EVAL / "extraction_summary.json").is_file() else None
+    )
     # Echte Coverage laut Benchmark (full_scale_benchmark.md, Zeile 7-13)
     real = {"FB": 4468, "IG": 4721, "TT": 1995, "YT": 1534}
     platforms = list(real)
@@ -220,16 +264,26 @@ def chart_forensics() -> Path:
 
     fig, ax = plt.subplots(figsize=(7.5, 4))
     x = np.arange(len(platforms))
-    ax.bar(x - 0.2, fake_counts, 0.4, label="1. ‚Full-Scale'-Lauf (fake): extrahiert", color="#d62728")
-    ax.bar(x + 0.2, [real[p] for p in platforms], 0.4, label="Finaler Lauf (race-fix): extrahiert", color="#2ca02c")
+    ax.bar(
+        x - 0.2, fake_counts, 0.4, label="1. ‚Full-Scale'-Lauf (fake): extrahiert", color="#d62728"
+    )
+    ax.bar(
+        x + 0.2,
+        [real[p] for p in platforms],
+        0.4,
+        label="Finaler Lauf (race-fix): extrahiert",
+        color="#2ca02c",
+    )
     for i, c in enumerate(fake_counts):
         if c:
             ax.annotate(str(c), (x[i] - 0.2, c + 50), ha="center", fontsize=8)
     ax.set_xticks(x)
     ax.set_xticklabels(platforms)
     ax.set_ylabel("Anzahl extrahierter Videos")
-    ax.set_title("Forensik: Artefakt-Diskrepanz als Fake-Erkennung\n"
-                 "(stale extraction_summary.json: 5 extrahiert — Bericht behauptete ‚full-scale')")
+    ax.set_title(
+        "Forensik: Artefakt-Diskrepanz als Fake-Erkennung\n"
+        "(stale extraction_summary.json: 5 extrahiert — Bericht behauptete ‚full-scale')"
+    )
     ax.legend()
     fig.tight_layout()
     p = PLOTS / "6_forensics.png"
@@ -251,11 +305,15 @@ def main() -> None:
     out.append(chart_forensics())
 
     print("\n=== Zusammenfassung ===")
-    print(f"Pooled (Config 3): Spearman ρ = {meta['metrics']['test']['spearman_rho']:.4f}, "
-          f"R² = {meta['metrics']['test']['r2']:.4f}, MAE = {meta['metrics']['test']['mae']:.4f}")
-    print(f"Walk-Forward pooled: Spearman ρ = {wf['pooled_metrics']['spearman_rho']:.4f}, "
-          f"R² = {wf['pooled_metrics']['r2']:.4f} "
-          f"({wf['num_valid_folds']} valide Folds, {wf['degenerate_folds'] and len(wf['degenerate_folds'])} degeneriert = ehrlich dokumentiert)")
+    print(
+        f"Pooled (Config 3): Spearman ρ = {meta['metrics']['test']['spearman_rho']:.4f}, "
+        f"R² = {meta['metrics']['test']['r2']:.4f}, MAE = {meta['metrics']['test']['mae']:.4f}"
+    )
+    print(
+        f"Walk-Forward pooled: Spearman ρ = {wf['pooled_metrics']['spearman_rho']:.4f}, "
+        f"R² = {wf['pooled_metrics']['r2']:.4f} "
+        f"({wf['num_valid_folds']} valide Folds, {wf['degenerate_folds'] and len(wf['degenerate_folds'])} degeneriert = ehrlich dokumentiert)"
+    )
     print(f"\nDiagramme geschrieben nach: {PLOTS}/")
     for p in out:
         if p:

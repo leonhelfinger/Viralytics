@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -42,12 +43,24 @@ class VideoFileResolver:
     def __init__(self, video_dir: Path | str | None = None) -> None:
         from utils.config import PROJECT_ROOT
 
-        self.v_base = Path(video_dir) if video_dir else (PROJECT_ROOT / "data" / "videos" if (PROJECT_ROOT / "data" / "videos").exists() else None)
+        self.v_base = (
+            Path(video_dir)
+            if video_dir
+            else (
+                PROJECT_ROOT / "data" / "videos"
+                if (PROJECT_ROOT / "data" / "videos").exists()
+                else None
+            )
+        )
         self.plat_folder_map = {
-            "ig": "instagram", "instagram": "instagram",
-            "fb": "facebook", "facebook": "facebook",
-            "tt": "tiktok", "tiktok": "tiktok",
-            "yt": "youtube", "youtube": "youtube",
+            "ig": "instagram",
+            "instagram": "instagram",
+            "fb": "facebook",
+            "facebook": "facebook",
+            "tt": "tiktok",
+            "tiktok": "tiktok",
+            "yt": "youtube",
+            "youtube": "youtube",
         }
         self.manifest_map: dict[tuple[str, str], Path] = {}
         self.disk_index: dict[str, list[tuple[str, str, list[str], Path]]] = {}
@@ -111,7 +124,9 @@ class VideoFileResolver:
                 flist.append((stem, clean_stem, nums, f))
             self.disk_index[plat_folder] = flist
 
-    def resolve(self, platform: str, url: str | None = None, post_id: str | None = None) -> Path | None:
+    def resolve(
+        self, platform: str, url: str | None = None, post_id: str | None = None
+    ) -> Path | None:
         """Resolve a row's platform and identifiers to a local video file path."""
         if not self.v_base:
             self.resolution_counts["unmatched"] += 1
@@ -150,7 +165,7 @@ class VideoFileResolver:
         url_nums = re.findall(r"\d{6,}", url_str) + re.findall(r"\d{6,}", pid_str)
         if url_nums:
             for u_num in url_nums:
-                for stem, clean_stem, f_nums, fpath in flist:
+                for _, clean_stem, f_nums, fpath in flist:
                     if u_num in f_nums or u_num == clean_stem:
                         self.resolution_counts["numeric_stem"] += 1
                         return fpath
@@ -159,7 +174,12 @@ class VideoFileResolver:
         for check_id in ids_to_try:
             if len(check_id) >= 6:
                 for stem, clean_stem, _, fpath in flist:
-                    if check_id in stem or stem in check_id or check_id in clean_stem or clean_stem in check_id:
+                    if (
+                        check_id in stem
+                        or stem in check_id
+                        or check_id in clean_stem
+                        or clean_stem in check_id
+                    ):
                         self.resolution_counts["substring"] += 1
                         return fpath
 
@@ -213,8 +233,16 @@ class MultimodalFeatureExtractor:
                 pass
 
         # 2. Extract features (visual frame embeddings + audio dynamics/STT + text metadata)
-        visual_feats = extract_visual_features(vpath) if vpath and vpath.is_file() else extract_visual_features("")
-        audio_feats = extract_audio_features(vpath) if (extract_audio and vpath and vpath.is_file()) else extract_audio_features("")
+        visual_feats = (
+            extract_visual_features(vpath)
+            if vpath and vpath.is_file()
+            else extract_visual_features("")
+        )
+        audio_feats = (
+            extract_audio_features(vpath)
+            if (extract_audio and vpath and vpath.is_file())
+            else extract_audio_features("")
+        )
         text_feats = extract_text_meta_features(
             content=content,
             platform=platform,
@@ -322,7 +350,8 @@ class MultimodalFeatureExtractor:
         # inference agree; unknown values at inference simply produce columns
         # the model does not know (dropped by the model's reindex).
         content_meta_keys = sorted(
-            k for k in feat_dict
+            k
+            for k in feat_dict
             if k.startswith(("category_l0_", "category_l1_", "category_l2_", "has_published_at"))
         )
         for k in content_meta_keys:
@@ -371,7 +400,11 @@ class MultimodalFeatureExtractor:
 
             # Resolve duration_s only from true video metadata, never from watch-hours engagement label
             raw_dur = row.get("duration_s")
-            dur_s = float(raw_dur) if (raw_dur is not None and pd.notna(raw_dur) and float(raw_dur) > 0) else None
+            dur_s = (
+                float(raw_dur)
+                if (raw_dur is not None and pd.notna(raw_dur) and float(raw_dur) > 0)
+                else None
+            )
 
             feat = self.extract_single(
                 video_path=vfile,
@@ -387,7 +420,7 @@ class MultimodalFeatureExtractor:
                 category_l2=row.get("category_l2"),
             )
             vec, names = self.to_flat_feature_vector(feat)
-            row_dict = dict(zip(names, vec))
+            row_dict = dict(zip(names, vec, strict=True))
             row_dict["url"] = row.get("url")
             row_dict["platform"] = row.get("platform")
             records.append(row_dict)

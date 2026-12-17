@@ -40,19 +40,48 @@ SENTENCE_SPLIT_REGEX = re.compile(r"[.!?]+")
 
 # Tiny lexicon used for the rule-based sentiment heuristic (no external model).
 _POSITIVE_WORDS = {
-    "amazing", "awesome", "best", "brilliant", "epic", "excellent", "fantastic",
-    "great", "incredible", "legend", "love", "loved", "perfect", "stunning",
-    "unreal", "win", "winner", "wow",
+    "amazing",
+    "awesome",
+    "best",
+    "brilliant",
+    "epic",
+    "excellent",
+    "fantastic",
+    "great",
+    "incredible",
+    "legend",
+    "love",
+    "loved",
+    "perfect",
+    "stunning",
+    "unreal",
+    "win",
+    "winner",
+    "wow",
 }
 _NEGATIVE_WORDS = {
-    "bad", "broken", "disappointing", "fail", "failed", "hate", "lost",
-    "mistake", "poor", "sad", "terrible", "worst",
+    "bad",
+    "broken",
+    "disappointing",
+    "fail",
+    "failed",
+    "hate",
+    "lost",
+    "mistake",
+    "poor",
+    "sad",
+    "terrible",
+    "worst",
 }
 
 
 def _stable_hash(token: str) -> int:
     """Deterministic, process-independent integer hash."""
-    return int(hashlib.md5(token.encode("utf-8")).hexdigest()[:8], 16)
+    # Non-cryptographic, deterministic feature hashing: MD5 is intentional here.
+    return int(
+        hashlib.md5(token.encode("utf-8"), usedforsecurity=False).hexdigest()[:8],
+        16,
+    )
 
 
 def _category_slug(value: Any) -> str:
@@ -166,12 +195,32 @@ def extract_text_meta_features(
 
     has_question = 1.0 if question_mark_count else 0.0
     has_exclamation = 1.0 if exclamation_count else 0.0
-    has_call_to_action = 1.0 if any(
-        kw in text_lower for kw in ["follow", "link in bio", "comment", "share", "subscribe", "watch till end"]
-    ) else 0.0
+    has_call_to_action = (
+        1.0
+        if any(
+            kw in text_lower
+            for kw in ["follow", "link in bio", "comment", "share", "subscribe", "watch till end"]
+        )
+        else 0.0
+    )
 
     # Action & viral keywords
-    rugby_keywords = ["try", "haka", "black", "epic", "match", "win", "rugby", "cup", "tackle", "legend", "highlight", "unreal", "champion", "clash"]
+    rugby_keywords = [
+        "try",
+        "haka",
+        "black",
+        "epic",
+        "match",
+        "win",
+        "rugby",
+        "cup",
+        "tackle",
+        "legend",
+        "highlight",
+        "unreal",
+        "champion",
+        "clash",
+    ]
     action_matches = sum(1 for kw in rugby_keywords if kw in text_lower)
     rugby_action_score = float(action_matches)
 

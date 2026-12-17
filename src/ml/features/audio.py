@@ -10,9 +10,11 @@ import tempfile
 import wave
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 
 from src.ml.config import AUDIO_SAMPLE_RATE, HOOK_DURATION_SEC, WHISPER_MODEL_NAME
+
 
 def extract_audio_track(
     video_path: str | Path,
@@ -36,11 +38,15 @@ def extract_audio_track(
     cmd = [
         ffmpeg_bin,
         "-y",
-        "-i", str(vpath),
+        "-i",
+        str(vpath),
         "-vn",
-        "-acodec", "pcm_s16le",
-        "-ar", str(sample_rate),
-        "-ac", "1",
+        "-acodec",
+        "pcm_s16le",
+        "-ar",
+        str(sample_rate),
+        "-ac",
+        "1",
         str(out),
     ]
 
@@ -56,7 +62,9 @@ def extract_audio_track(
     return None
 
 
-def _compute_audio_dynamics(wav_path: Path, hook_sec: float = HOOK_DURATION_SEC) -> dict[str, float]:
+def _compute_audio_dynamics(
+    wav_path: Path, hook_sec: float = HOOK_DURATION_SEC
+) -> dict[str, float]:
     """Compute RMS energy, dynamic range (dB), and hook-energy metrics from WAV."""
     if not wav_path.is_file():
         return {
@@ -151,9 +159,14 @@ def _get_whisper_model(model_name: str = WHISPER_MODEL_NAME):
     if _WHISPER_MODEL_INSTANCE is None:
         try:
             import whisper
-            download_root = Path(os.environ.get("WHISPER_DOWNLOAD_ROOT", str(Path.home() / ".cache" / "whisper")))
+
+            download_root = Path(
+                os.environ.get("WHISPER_DOWNLOAD_ROOT", str(Path.home() / ".cache" / "whisper"))
+            )
             download_root.mkdir(parents=True, exist_ok=True)
-            _WHISPER_MODEL_INSTANCE = whisper.load_model(model_name, download_root=str(download_root))
+            _WHISPER_MODEL_INSTANCE = whisper.load_model(
+                model_name, download_root=str(download_root)
+            )
         except Exception as exc:
             logging.warning("Could not load Whisper model '%s': %s", model_name, exc)
             return None

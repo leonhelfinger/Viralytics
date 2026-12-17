@@ -11,10 +11,11 @@ import argparse
 import io
 import json
 import logging
-from pathlib import Path
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
+
 import pandas as pd
 
 from src.ml.config import (
@@ -179,14 +180,16 @@ def run_streaming_extraction(
                     video_path=None,
                     content=row_dict.get("content"),
                     platform=plat,
-                    duration_s=float(row_dict.get("duration_s")) if pd.notna(row_dict.get("duration_s")) else None,
+                    duration_s=float(row_dict.get("duration_s"))
+                    if pd.notna(row_dict.get("duration_s"))
+                    else None,
                     published_at=row_dict.get("published_at"),
                     year=row_dict.get("year"),
                     use_cache=False,
                     extract_audio=False,
                 )
                 vec, cols = extractor.to_flat_feature_vector(zero_feats)
-                rec = dict(zip(cols, vec))
+                rec = dict(zip(cols, vec, strict=True))
                 rec["url"] = row_dict.get("url")
                 rec["platform"] = plat
                 rec["post_id"] = row_dict.get("post_id")
@@ -205,14 +208,16 @@ def run_streaming_extraction(
                     video_path=None,
                     content=row_dict.get("content"),
                     platform=plat,
-                    duration_s=float(row_dict.get("duration_s")) if pd.notna(row_dict.get("duration_s")) else None,
+                    duration_s=float(row_dict.get("duration_s"))
+                    if pd.notna(row_dict.get("duration_s"))
+                    else None,
                     published_at=row_dict.get("published_at"),
                     year=row_dict.get("year"),
                     use_cache=False,
                     extract_audio=False,
                 )
                 vec, cols = extractor.to_flat_feature_vector(zero_feats)
-                rec = dict(zip(cols, vec))
+                rec = dict(zip(cols, vec, strict=True))
                 rec["url"] = row_dict.get("url")
                 rec["platform"] = plat
                 rec["post_id"] = row_dict.get("post_id")
@@ -227,7 +232,9 @@ def run_streaming_extraction(
                 video_path=tmp_path,
                 content=row_dict.get("content"),
                 platform=plat,
-                duration_s=float(row_dict.get("duration_s")) if pd.notna(row_dict.get("duration_s")) else None,
+                duration_s=float(row_dict.get("duration_s"))
+                if pd.notna(row_dict.get("duration_s"))
+                else None,
                 published_at=row_dict.get("published_at"),
                 year=row_dict.get("year"),
                 use_cache=False,
@@ -235,7 +242,7 @@ def run_streaming_extraction(
             )
 
             vec, cols = extractor.to_flat_feature_vector(feats)
-            rec = dict(zip(cols, vec))
+            rec = dict(zip(cols, vec, strict=True))
             rec["url"] = row_dict.get("url")
             rec["platform"] = plat
             rec["post_id"] = row_dict.get("post_id")
@@ -257,7 +264,14 @@ def run_streaming_extraction(
         if (idx + 1) % 25 == 0 or (idx + 1) == len(tasks):
             elapsed = time.time() - t0
             rate = (idx + 1) / max(1, elapsed)
-            logger.info("Progress: %d/%d (%.1f%%) in %.1fs (%.2f posts/s)", idx + 1, len(tasks), (idx + 1) / len(tasks) * 100.0, elapsed, rate)
+            logger.info(
+                "Progress: %d/%d (%.1f%%) in %.1fs (%.2f posts/s)",
+                idx + 1,
+                len(tasks),
+                (idx + 1) / len(tasks) * 100.0,
+                elapsed,
+                rate,
+            )
 
         # Save shard when buffer reaches shard_size
         if len(records) >= shard_size:
@@ -272,7 +286,9 @@ def run_streaming_extraction(
                     shard_df.to_parquet(s_buf, index=False)
                     s_buf.seek(0)
                     gcs_shard_name = f"ml/features/shards/features_shard_{shard_idx:05d}.parquet"
-                    bucket.blob(gcs_shard_name).upload_from_file(s_buf, content_type="application/octet-stream")
+                    bucket.blob(gcs_shard_name).upload_from_file(
+                        s_buf, content_type="application/octet-stream"
+                    )
                     logger.info("Uploaded shard to GCS: gs://%s/%s", bname, gcs_shard_name)
                 except Exception as exc:
                     logger.warning("Failed to upload shard to GCS: %s", exc)
@@ -293,7 +309,9 @@ def run_streaming_extraction(
                 shard_df.to_parquet(s_buf, index=False)
                 s_buf.seek(0)
                 gcs_shard_name = f"ml/features/shards/features_shard_{shard_idx:05d}.parquet"
-                bucket.blob(gcs_shard_name).upload_from_file(s_buf, content_type="application/octet-stream")
+                bucket.blob(gcs_shard_name).upload_from_file(
+                    s_buf, content_type="application/octet-stream"
+                )
                 logger.info("Uploaded final shard to GCS: gs://%s/%s", bname, gcs_shard_name)
             except Exception as exc:
                 logger.warning("Failed to upload final shard to GCS: %s", exc)
@@ -311,10 +329,16 @@ def run_streaming_extraction(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Stream GCS video files and extract multimodal features")
+    parser = argparse.ArgumentParser(
+        description="Stream GCS video files and extract multimodal features"
+    )
     parser.add_argument("--limit", type=int, default=None, help="Limit number of videos to extract")
     parser.add_argument("--shard-size", type=int, default=500, help="Shard size in rows")
-    parser.add_argument("--no-gcs-upload", action="store_true", help="Do not upload shards back to GCS")
+    parser.add_argument(
+        "--no-gcs-upload", action="store_true", help="Do not upload shards back to GCS"
+    )
     args = parser.parse_args()
 
-    run_streaming_extraction(limit=args.limit, shard_size=args.shard_size, upload_to_gcs=not args.no_gcs_upload)
+    run_streaming_extraction(
+        limit=args.limit, shard_size=args.shard_size, upload_to_gcs=not args.no_gcs_upload
+    )

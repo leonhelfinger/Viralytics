@@ -88,13 +88,19 @@ def build_480p_profile(
 
     return [
         *vcodec,
-        "-maxrate", maxrate,
-        "-bufsize", bufsize,
+        "-maxrate",
+        maxrate,
+        "-bufsize",
+        bufsize,
         *_base_filter_chain(target_height, fps_cap),
-        "-c:a", "aac",
-        "-b:a", audio_bitrate,
-        "-movflags", "+faststart",
-        "-threads", str(threads),
+        "-c:a",
+        "aac",
+        "-b:a",
+        audio_bitrate,
+        "-movflags",
+        "+faststart",
+        "-threads",
+        str(threads),
     ]
 
 
@@ -148,14 +154,14 @@ def transcode_to_480p(
     dst = Path(output_path).expanduser().resolve()
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists() and not overwrite:
-        raise FileExistsError(
-            f"Output already exists (use overwrite=True to replace): {dst}"
-        )
+        raise FileExistsError(f"Output already exists (use overwrite=True to replace): {dst}")
 
     profile = profile if profile is not None else build_480p_profile()
     cmd = [
-        "ffmpeg", "-y" if overwrite else "-n",
-        "-i", str(src),
+        "ffmpeg",
+        "-y" if overwrite else "-n",
+        "-i",
+        str(src),
         *profile,
         "-nostdin",
         str(dst),
@@ -167,10 +173,7 @@ def transcode_to_480p(
 
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0:
-        raise RuntimeError(
-            f"ffmpeg failed (exit {res.returncode}):\n"
-            f"{res.stderr.strip()[-1500:]}"
-        )
+        raise RuntimeError(f"ffmpeg failed (exit {res.returncode}):\n{res.stderr.strip()[-1500:]}")
     size = dst.stat().st_size if dst.exists() else 0
     duration = probe_duration(src)
     return TranscodeResult(output=dst, command=cmd, duration_s=duration, size_bytes=size)
@@ -183,9 +186,18 @@ def probe_duration(path: str | Path) -> float | None:
         return None
     try:
         res = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-             "-of", "default=noprint_wrappers=1:nokey=1", str(src)],
-            capture_output=True, text=True,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(src),
+            ],
+            capture_output=True,
+            text=True,
         )
         if res.returncode == 0 and res.stdout.strip():
             return float(res.stdout.strip())

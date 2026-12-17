@@ -1,1 +1,1 @@
-"""Unit and integration test suite for MinionsOS ML/AI Training Cycle."""
+"""Unit and integration test suite for Viralytics ML/AI Training Cycle."""

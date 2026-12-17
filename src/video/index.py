@@ -31,9 +31,21 @@ from utils.gcs import _client, upload_file
 # Columns shared by every index row (kept in sync with _MANIFEST_SCHEMA in
 # upload.py so shards and manifests are directly concatenable).
 INDEX_SCHEMA = [
-    "platform", "post_id", "url", "status", "gcs_path", "published_at",
-    "duration_s", "title", "sha256", "size_bytes", "source_codec",
-    "source_resolution", "error", "processed_at", "transcode_args",
+    "platform",
+    "post_id",
+    "url",
+    "status",
+    "gcs_path",
+    "published_at",
+    "duration_s",
+    "title",
+    "sha256",
+    "size_bytes",
+    "source_codec",
+    "source_resolution",
+    "error",
+    "processed_at",
+    "transcode_args",
 ]
 
 # Highest shard sequence ever written for a run id. Used to pick unique names.
@@ -62,7 +74,7 @@ def _next_shard_seq(bucket: str, run_id: str) -> int:
         for b in c.bucket(bucket).list_blobs(prefix=prefix):
             name = b.name
             if name.startswith(prefix) and name.endswith(".parquet"):
-                tail = name[len(prefix):-len(".parquet")]
+                tail = name[len(prefix) : -len(".parquet")]
                 if tail.isdigit():
                     seq = max(seq, int(tail))
     except Exception:
@@ -172,7 +184,9 @@ def consolidate_index(bucket: str, *, dry_run: bool = False) -> str | None:
         frames.append(pd.read_parquet(io.BytesIO(data)))
     combined = pd.concat(frames, ignore_index=True)
     # drop exact duplicate rows (keeps first occurrence)
-    combined = combined.drop_duplicates(subset=["platform", "post_id", "status", "gcs_path"], keep="first")
+    combined = combined.drop_duplicates(
+        subset=["platform", "post_id", "status", "gcs_path"], keep="first"
+    )
 
     obj = "manifests/videos_index.parquet"
     staging = Path(video_output_dir()).expanduser().resolve() / "manifests"
@@ -185,7 +199,9 @@ def consolidate_index(bucket: str, *, dry_run: bool = False) -> str | None:
     return f"gs://{bucket}/{obj}"
 
 
-def upload_log(local_log: str | Path, bucket: str, run_id: str, *, dry_run: bool = False) -> str | None:
+def upload_log(
+    local_log: str | Path, bucket: str, run_id: str, *, dry_run: bool = False
+) -> str | None:
     """Upload a run log file to ``logs/<run_id>.log`` in GCS."""
     p = Path(local_log)
     if not p.is_file():
@@ -216,7 +232,9 @@ def rebuild_index_from_gcs(
 
     # Build a lookup: (platform_name, post_id) -> post row
     posts_df = posts_df.copy()
-    posts_df["_pname"] = posts_df["platform"].map(platform_code_to_name).fillna(posts_df["platform"].str.lower())
+    posts_df["_pname"] = (
+        posts_df["platform"].map(platform_code_to_name).fillna(posts_df["platform"].str.lower())
+    )
     posts_df["_pid"] = posts_df["url"].astype(str).map(lambda u: media_id_from_url(u))
     lookup = {}
     for _, r in posts_df.iterrows():
@@ -231,23 +249,25 @@ def rebuild_index_from_gcs(
         post_id = fname.rsplit(".", 1)[0]
         key = (platform, post_id)
         post = lookup.get(key)
-        rows.append({
-            "platform": platform,
-            "post_id": post_id,
-            "url": str(post["url"]) if post is not None else None,
-            "status": "uploaded",
-            "gcs_path": f"gs://{bucket}/{blob.name}",
-            "published_at": None,
-            "duration_s": None,
-            "title": None,
-            "sha256": None,
-            "size_bytes": blob.size,
-            "source_codec": None,
-            "source_resolution": None,
-            "error": None,
-            "processed_at": blob.updated.isoformat() if blob.updated else None,
-            "transcode_args": None,
-        })
+        rows.append(
+            {
+                "platform": platform,
+                "post_id": post_id,
+                "url": str(post["url"]) if post is not None else None,
+                "status": "uploaded",
+                "gcs_path": f"gs://{bucket}/{blob.name}",
+                "published_at": None,
+                "duration_s": None,
+                "title": None,
+                "sha256": None,
+                "size_bytes": blob.size,
+                "source_codec": None,
+                "source_resolution": None,
+                "error": None,
+                "processed_at": blob.updated.isoformat() if blob.updated else None,
+                "transcode_args": None,
+            }
+        )
 
     if not rows:
         return 0

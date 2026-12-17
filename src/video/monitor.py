@@ -13,12 +13,13 @@ import json
 import sys
 import time
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from utils.config import gcs_processed_bucket, get_optional
+from utils.config import gcs_processed_bucket, get_optional_env
 from utils.gcs import list_existing_objects
 
 TOTAL_TARGETS = {
@@ -47,12 +48,16 @@ def send_telegram(token: str, chat_id: str, message: str) -> bool:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return resp.status == 200
     except Exception as exc:
-        print(f"[monitor] Telegram send failed: {exc}", file=sys.stderr)
+        # Do not echo the exception: the Telegram URL embeds the bot token.
+        print(f"[monitor] Telegram send failed ({type(exc).__name__})", file=sys.stderr)
         return False
 
 
 def send_lark(webhook_url: str, title: str, text: str) -> bool:
     """Send a card/message to a Lark / Feishu custom bot webhook."""
+    parsed_url = urlparse(webhook_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise ValueError("LARK_WEBHOOK_URL must be an https:// URL")
     payload = {
         "msg_type": "interactive",
         "card": {
@@ -73,7 +78,7 @@ def send_lark(webhook_url: str, title: str, text: str) -> bool:
                     "elements": [
                         {
                             "tag": "plain_text",
-                            "content": f"Updated at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
+                            "content": f"Updated at {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}",
                         }
                     ],
                 },
@@ -90,7 +95,8 @@ def send_lark(webhook_url: str, title: str, text: str) -> bool:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return resp.status == 200
     except Exception as exc:
-        print(f"[monitor] Lark send failed: {exc}", file=sys.stderr)
+        # Webhook URLs are credentials too; never log their exception text.
+        print(f"[monitor] Lark send failed ({type(exc).__name__})", file=sys.stderr)
         return False
 
 
@@ -102,21 +108,21 @@ def format_status_report(
     """Generate a formatted plain text / HTML summary with speed & ETA."""
     now = time.time()
     elapsed_sec = max(1.0, now - start_time)
-    
+
     meta_now = counts.get("facebook", 0) + counts.get("instagram", 0)
     meta_start = start_counts.get("facebook", 0) + start_counts.get("instagram", 0)
     meta_delta = meta_now - meta_start
-    
+
     meta_target = TOTAL_TARGETS["facebook"] + TOTAL_TARGETS["instagram"]
     meta_remaining = max(0, meta_target - meta_now)
-    
+
     vpm = (meta_delta / elapsed_sec) * 60.0
     vph = vpm * 60.0
-    
+
     if vpm > 0.01:
         minutes_left = meta_remaining / vpm
         eta_time = datetime.now() + timedelta(minutes=minutes_left)
-        eta_str = f"{eta_time.strftime("%H:%M")} (in ~{int(minutes_left // 60)}h {int(minutes_left % 60)}m)"
+        eta_str = f"{eta_time.strftime('%H:%M')} (in ~{int(minutes_left // 60)}h {int(minutes_left % 60)}m)"
     else:
         eta_str = "Calculating..."
 
@@ -159,13 +165,14 @@ def monitor_loop(
     telegram_chat_id: str | None = None,
     lark_webhook: str | None = None,
 ) -> None:
+    """Poll GCS until the configured targets complete, sending optional notifications."""
     bucket = gcs_processed_bucket()
     print(f"[monitor] Starting monitor on bucket: {bucket}")
     print(f"[monitor] Update interval: {interval_seconds} seconds")
-    
-    telegram_token = telegram_token or get_optional("TELEGRAM_BOT_TOKEN")
-    telegram_chat_id = telegram_chat_id or get_optional("TELEGRAM_CHAT_ID")
-    lark_webhook = lark_webhook or get_optional("LARK_WEBHOOK_URL")
+
+    telegram_token = telegram_token or get_optional_env("TELEGRAM_BOT_TOKEN")
+    telegram_chat_id = telegram_chat_id or get_optional_env("TELEGRAM_CHAT_ID")
+    lark_webhook = lark_webhook or get_optional_env("LARK_WEBHOOK_URL")
 
     if telegram_token and telegram_chat_id:
         print("[monitor] Telegram notifications ENABLED")
@@ -173,7 +180,7 @@ def monitor_loop(
         print("[monitor] Lark notifications ENABLED")
 
     start_time = time.time()
-    
+
     objs = list_existing_objects(bucket, prefix="videos/")
     start_counts = {
         "facebook": sum(1 for o in objs if "videos/facebook/" in o),
@@ -183,10 +190,19 @@ def monitor_loop(
     }
 
     msg_html, msg_lark = format_status_report(start_counts, start_counts, start_time)
-    print("\n" + msg_html.replace("<b>", "").replace("</b>", "").replace("<code>", "").replace("</code>", "") + "\n")
+    print(
+        "\n"
+        + msg_html.replace("<b>", "")
+        .replace("</b>", "")
+        .replace("<code>", "")
+        .replace("</code>", "")
+        + "\n"
+    )
 
     if telegram_token and telegram_chat_id:
-        send_telegram(telegram_token, telegram_chat_id, "🤖 <b>Scraper Monitor Started</b>\n\n" + msg_html)
+        send_telegram(
+            telegram_token, telegram_chat_id, "🤖 <b>Scraper Monitor Started</b>\n\n" + msg_html
+        )
     if lark_webhook:
         send_lark(lark_webhook, "🤖 Scraper Monitor Started", msg_lark)
 
@@ -201,14 +217,19 @@ def monitor_loop(
                 "youtube": sum(1 for o in objs if "videos/youtube/" in o),
             }
             msg_html, msg_lark = format_status_report(counts, start_counts, start_time)
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] FB: {counts['facebook']} | IG: {counts['instagram']}")
+            print(
+                f"[{datetime.now().strftime('%H:%M:%S')}] FB: {counts['facebook']} | IG: {counts['instagram']}"
+            )
 
             if telegram_token and telegram_chat_id:
                 send_telegram(telegram_token, telegram_chat_id, msg_html)
             if lark_webhook:
                 send_lark(lark_webhook, "📊 Scraper Progress Update", msg_lark)
 
-            if counts["facebook"] >= TOTAL_TARGETS["facebook"] and counts["instagram"] >= TOTAL_TARGETS["instagram"]:
+            if (
+                counts["facebook"] >= TOTAL_TARGETS["facebook"]
+                and counts["instagram"] >= TOTAL_TARGETS["instagram"]
+            ):
                 done_msg = "🎉 <b>ALL Instagram & Facebook videos have been completely scraped!</b>"
                 if telegram_token and telegram_chat_id:
                     send_telegram(telegram_token, telegram_chat_id, done_msg)
@@ -223,7 +244,9 @@ def monitor_loop(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Monitor video scraping progress")
-    parser.add_argument("--interval", type=int, default=300, help="Interval in seconds (default: 300 = 5 min)")
+    parser.add_argument(
+        "--interval", type=int, default=300, help="Interval in seconds (default: 300 = 5 min)"
+    )
     parser.add_argument("--telegram-token", type=str, default=None)
     parser.add_argument("--telegram-chat-id", type=str, default=None)
     parser.add_argument("--lark-webhook", type=str, default=None)

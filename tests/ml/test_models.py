@@ -8,7 +8,7 @@ import pandas as pd
 from src.ml.models.generative import GenerativeContentOptimizer
 from src.ml.models.ranking import EngagementRankingModel
 from src.ml.models.scoring import EngagementScoringModel
-from src.ml.models.trainer import MinionsTrainer
+from src.ml.models.trainer import ViralyticsTrainer
 
 
 def test_engagement_ranking_model_fit_predict_save_load(tmp_path):
@@ -103,16 +103,25 @@ def test_generative_content_optimizer_heuristic():
 
 
 def test_minions_trainer_pipeline(tmp_path):
-    df_sample = pd.DataFrame({
-        "platform": ["YT", "TT", "IG", "FB", "TT", "YT"],
-        "content": ["Highlight 1", "Highlight 2", "Highlight 3", "Highlight 4", "Highlight 5", "Highlight 6"],
-        "views": [1000, 5000, 800, 300, 12000, 2500],
-        "engagement": [80, 600, 60, 20, 1500, 200],
-        "hours": [1.0, 5.0, 0.8, 0.3, 10.0, 2.0],
-        "year": [2023, 2023, 2024, 2024, 2025, 2025],
-    })
+    df_sample = pd.DataFrame(
+        {
+            "platform": ["YT", "TT", "IG", "FB", "TT", "YT"],
+            "content": [
+                "Highlight 1",
+                "Highlight 2",
+                "Highlight 3",
+                "Highlight 4",
+                "Highlight 5",
+                "Highlight 6",
+            ],
+            "views": [1000, 5000, 800, 300, 12000, 2500],
+            "engagement": [80, 600, 60, 20, 1500, 200],
+            "hours": [1.0, 5.0, 0.8, 0.3, 10.0, 2.0],
+            "year": [2023, 2023, 2024, 2024, 2025, 2025],
+        }
+    )
 
-    trainer = MinionsTrainer(models_dir=tmp_path)
+    trainer = ViralyticsTrainer(models_dir=tmp_path)
     results = trainer.train_pipeline(df_sample, split_ratio=0.7)
 
     assert results["status"] == "success"
@@ -122,16 +131,18 @@ def test_minions_trainer_pipeline(tmp_path):
 
 
 def test_minions_trainer_platform_models(tmp_path):
-    df_sample = pd.DataFrame({
-        "platform": ["YT"] * 10 + ["TT"] * 10 + ["IG"] * 10 + ["FB"] * 10,
-        "content": [f"Highlight {i}" for i in range(40)],
-        "views": [1000 * (i + 1) for i in range(40)],
-        "engagement": [80 * (i + 1) for i in range(40)],
-        "hours": [1.0 * (i + 1) for i in range(40)],
-        "year": [2022, 2023, 2024, 2025, 2026] * 8,
-    })
+    df_sample = pd.DataFrame(
+        {
+            "platform": ["YT"] * 10 + ["TT"] * 10 + ["IG"] * 10 + ["FB"] * 10,
+            "content": [f"Highlight {i}" for i in range(40)],
+            "views": [1000 * (i + 1) for i in range(40)],
+            "engagement": [80 * (i + 1) for i in range(40)],
+            "hours": [1.0 * (i + 1) for i in range(40)],
+            "year": [2022, 2023, 2024, 2025, 2026] * 8,
+        }
+    )
 
-    trainer = MinionsTrainer(models_dir=tmp_path)
+    trainer = ViralyticsTrainer(models_dir=tmp_path)
     plat_results = trainer.train_platform_models(df_sample, time_decay_weight=True)
 
     assert "FB" in plat_results
@@ -145,22 +156,30 @@ def test_minions_trainer_platform_models(tmp_path):
 
 
 def test_minions_trainer_ranking_pipeline(tmp_path):
-    df_sample = pd.DataFrame({
-        "platform": ["YT", "TT", "IG", "FB", "TT", "YT"] * 5,
-        "content": [f"Highlight {i}" for i in range(30)],
-        "views": [1000 * (i + 1) for i in range(30)],
-        "engagement": [80 * (i + 1) for i in range(30)],
-        "hours": [1.0 * (i + 1) for i in range(30)],
-        "published_at": ["2023-01-15T12:00:00Z", "2023-06-15T12:00:00Z", "2024-01-15T12:00:00Z", "2024-06-15T12:00:00Z", "2025-01-15T12:00:00Z", "2025-06-15T12:00:00Z"] * 5,
-        "year": [2023, 2023, 2024, 2024, 2025, 2025] * 5,
-    })
+    df_sample = pd.DataFrame(
+        {
+            "platform": ["YT", "TT", "IG", "FB", "TT", "YT"] * 5,
+            "content": [f"Highlight {i}" for i in range(30)],
+            "views": [1000 * (i + 1) for i in range(30)],
+            "engagement": [80 * (i + 1) for i in range(30)],
+            "hours": [1.0 * (i + 1) for i in range(30)],
+            "published_at": [
+                "2023-01-15T12:00:00Z",
+                "2023-06-15T12:00:00Z",
+                "2024-01-15T12:00:00Z",
+                "2024-06-15T12:00:00Z",
+                "2025-01-15T12:00:00Z",
+                "2025-06-15T12:00:00Z",
+            ]
+            * 5,
+            "year": [2023, 2023, 2024, 2024, 2025, 2025] * 5,
+        }
+    )
 
-    trainer = MinionsTrainer(models_dir=tmp_path)
+    trainer = ViralyticsTrainer(models_dir=tmp_path)
     results = trainer.train_pipeline(df_sample, split_ratio=0.7, model_type="ranking")
 
     assert results["status"] == "success"
     assert "metrics" in results
     assert "model_path" in results
     assert (tmp_path / "minions_scoring_model.joblib").is_file()
-
-

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -33,11 +34,20 @@ class CLIPPCATransformer:
 
     def _identify_clip_columns(self, X: pd.DataFrame) -> list[str]:
         """Identify all 1,536 CLIP embedding columns in input DataFrame."""
-        clip_prefixes = ("visual_embedding_mean_", "visual_embedding_max_", "hook_visual_embedding_")
+        clip_prefixes = (
+            "visual_embedding_mean_",
+            "visual_embedding_max_",
+            "hook_visual_embedding_",
+        )
         cols = [c for c in X.columns if c.startswith(clip_prefixes)]
         if not cols:
             # Check for alternative naming if any
-            cols = [c for c in X.columns if ("visual_embedding" in c or "hook_visual" in c) and any(c.endswith(f"_{i}") for i in range(512))]
+            cols = [
+                c
+                for c in X.columns
+                if ("visual_embedding" in c or "hook_visual" in c)
+                and any(c.endswith(f"_{i}") for i in range(512))
+            ]
         return cols
 
     def fit(self, X: pd.DataFrame, clip_cols: list[str] | None = None) -> CLIPPCATransformer:
@@ -82,7 +92,9 @@ class CLIPPCATransformer:
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         """Transform CLIP embedding columns to PCA components, preserving all other feature columns."""
         if not self.is_fitted or not self.clip_cols_:
-            raise ValueError("CLIPPCATransformer must be fitted on CLIP columns before transform can be called.")
+            raise ValueError(
+                "CLIPPCATransformer must be fitted on CLIP columns before transform can be called."
+            )
 
         # Align missing columns with zeros (reindex is vectorised, unlike
         # per-column insertion).

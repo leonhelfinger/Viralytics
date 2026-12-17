@@ -19,8 +19,7 @@ without a URL mapping keep zero visual features (same convention as before).
 
 Usage:
     source .venv/bin/activate
-    GOOGLE_APPLICATION_CREDENTIALS=config/le-wagon-2303-service-account.json \
-        python scripts/merge_audio_upgrade.py
+    python scripts/merge_audio_upgrade.py
 """
 
 from __future__ import annotations
@@ -37,10 +36,17 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from utils.config import PROJECT_ROOT  # noqa: E402
 from src.ml.features.pipeline import MultimodalFeatureExtractor  # noqa: E402
-from src.ml.features.text_meta import extract_content_meta_features, extract_text_meta_features  # noqa: E402
+from src.ml.features.text_meta import (  # noqa: E402
+    extract_content_meta_features,
+    extract_text_meta_features,
+)
 from src.video.download import media_id_from_url  # noqa: E402
+from utils.config import (  # noqa: E402
+    PROJECT_ROOT,
+    gcp_project_id,
+    gcs_processed_bucket,
+)
 
 MATRIX_PATH = PROJECT_ROOT / "data" / "ml" / "features" / "full_feature_matrix.parquet"
 POSTS_PATH = PROJECT_ROOT / "data" / "processed" / "posts_clean.parquet"
@@ -48,13 +54,26 @@ OUT_DIR = PROJECT_ROOT / "data" / "ml" / "features"
 SUMMARY_PATH = PROJECT_ROOT / "data" / "ml" / "evaluation" / "audio_upgrade_summary.json"
 
 AUDIO_COLS = [
-    "has_audio", "has_speech_hook", "has_transcript", "transcript_word_count",
-    "wpm", "speech_fraction", "rms_energy_mean", "rms_energy_std",
-    "hook_rms_energy", "audio_dynamics_db", "audio_duration_s",
+    "has_audio",
+    "has_speech_hook",
+    "has_transcript",
+    "transcript_word_count",
+    "wpm",
+    "speech_fraction",
+    "rms_energy_mean",
+    "rms_energy_std",
+    "hook_rms_energy",
+    "audio_dynamics_db",
+    "audio_duration_s",
 ]
 VISUAL_SCALARS = [
-    "hook_motion_score", "hook_visual_intensity", "scene_cut_count",
-    "avg_brightness", "avg_contrast", "frame_count_sampled", "duration_s",
+    "hook_motion_score",
+    "hook_visual_intensity",
+    "scene_cut_count",
+    "avg_brightness",
+    "avg_contrast",
+    "frame_count_sampled",
+    "duration_s",
 ]
 
 
@@ -79,8 +98,9 @@ def _load_audio_shards(local_dir: str | None) -> tuple[dict[str, dict], int, int
             frames.append(pd.read_parquet(p))
     else:
         from google.cloud import storage
-        client = storage.Client(project="le-wagon-2303")
-        bucket = client.bucket("sm-optimizer-processed")
+
+        client = storage.Client(project=gcp_project_id())
+        bucket = client.bucket(gcs_processed_bucket())
         for blob in bucket.list_blobs(prefix="ml/features_audio/shards/"):
             if not blob.name.endswith(".parquet"):
                 continue
@@ -113,8 +133,10 @@ def main() -> None:
     matrix = pd.read_parquet(MATRIX_PATH)
 
     if len(posts) != len(matrix):
-        print(f"[!] Zeilen-Mismatch: posts={len(posts)} matrix={len(matrix)}. "
-              "Positionsgetreue Zuordnung wäre falsch — Abbruch.")
+        print(
+            f"[!] Zeilen-Mismatch: posts={len(posts)} matrix={len(matrix)}. "
+            "Positionsgetreue Zuordnung wäre falsch — Abbruch."
+        )
         sys.exit(3)
 
     # Sanity: platform column must align positionally.
@@ -188,7 +210,7 @@ def main() -> None:
         feat.update(content_meta)
 
         vec, names = extractor.to_flat_feature_vector(feat)
-        rec = dict(zip(names, vec))
+        rec = dict(zip(names, vec, strict=True))
         rec["url"] = url
         rec["platform"] = platform
         rec["media_id"] = mid
@@ -202,9 +224,14 @@ def main() -> None:
     # Integrity report
     clip_cols = mean_cols + max_cols + hook_cols
     clip_real = int(np.any(out_df[clip_cols].to_numpy(dtype=np.float32) != 0.0, axis=1).sum())
-    text_scalar_cols = [c for c in out_df.columns if c in {
-        "char_count", "word_count", "hashtag_count", "sentiment_score", "readability_fog"}]
-    text_real = int(np.any(out_df[text_scalar_cols].to_numpy(dtype=np.float32) != 0.0, axis=1).sum())
+    text_scalar_cols = [
+        c
+        for c in out_df.columns
+        if c in {"char_count", "word_count", "hashtag_count", "sentiment_score", "readability_fog"}
+    ]
+    text_real = int(
+        np.any(out_df[text_scalar_cols].to_numpy(dtype=np.float32) != 0.0, axis=1).sum()
+    )
     stats["clip_real"] = clip_real
     stats["text_real"] = text_real
 
@@ -224,10 +251,12 @@ def main() -> None:
 
     print("\n=== Integrität der neuen Matrix ===")
     print(f"  Zeilen gesamt:            {stats['total']:,}")
-    print(f"  whisper-base Audio:       {stats['audio_base']:,} "
-          f"({stats['audio_base']/stats['total']*100:.1f}%)")
-    print(f"  echte CLIP-Embeddings:    {clip_real:,} ({clip_real/stats['total']*100:.1f}%)")
-    print(f"  echte Text-Skalare:       {text_real:,} ({text_real/stats['total']*100:.1f}%)")
+    print(
+        f"  whisper-base Audio:       {stats['audio_base']:,} "
+        f"({stats['audio_base'] / stats['total'] * 100:.1f}%)"
+    )
+    print(f"  echte CLIP-Embeddings:    {clip_real:,} ({clip_real / stats['total'] * 100:.1f}%)")
+    print(f"  echte Text-Skalare:       {text_real:,} ({text_real / stats['total'] * 100:.1f}%)")
     print(f"  Summary → {SUMMARY_PATH.name}")
 
 

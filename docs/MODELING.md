@@ -1,6 +1,6 @@
 # Modeling guide
 
-This document explains, in detail, why MinionsOS is built the way it is: the
+This document explains, in detail, why Viralytics is built the way it is: the
 data, the label engineering, every feature family, the models, the evaluation
 protocol and the engineering decisions that keep the numbers honest.
 
@@ -11,7 +11,7 @@ algorithm, audience state, publish timing, luck). No model can predict exact
 view counts. What a model *can* do reliably is **rank**: given ten candidate
 videos, which three will perform best? That ranking is the product.
 
-MinionsOS therefore predicts a **relative engagement z-score** (how a post
+Viralytics therefore predicts a **relative engagement z-score** (how a post
 performs against the account's own baseline) and converts it to a percentile.
 The Spearman rank correlation is the primary success metric, not R².
 

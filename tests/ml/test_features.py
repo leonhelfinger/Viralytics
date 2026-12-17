@@ -81,24 +81,30 @@ def test_multimodal_pipeline_single_and_flatten():
 
 def test_pipeline_no_watch_hours_leakage():
     extractor = MultimodalFeatureExtractor()
-    df_sample = pd.DataFrame([
-        {
-            "content": "Sample post #rugby",
-            "platform": "IG",
-            "hours": 64.5,  # Watch-hours metric, must NOT leak into duration_s
-            "published_at": "2024-01-01T12:00:00Z",
-            "year": 2024,
-        }
-    ])
+    df_sample = pd.DataFrame(
+        [
+            {
+                "content": "Sample post #rugby",
+                "platform": "IG",
+                "hours": 64.5,  # Watch-hours metric, must NOT leak into duration_s
+                "published_at": "2024-01-01T12:00:00Z",
+                "year": 2024,
+            }
+        ]
+    )
     df_feat = extractor.extract_dataframe(df_sample)
     # Ensure duration_s is 0.0 or not 64.5 * 3600 (232,200s)
     assert df_feat["duration_s"].iloc[0] == 0.0
 
 
+@pytest.mark.integration
 def test_transcribe_audio_whisper_derives_duration_from_wav(tmp_path):
     import wave
+
     import src.ml.features.audio as audio_mod
     from src.ml.features.audio import transcribe_audio_whisper
+
+    pytest.importorskip("whisper")
 
     # The unit under test is the WAV-header duration FALLBACK, not the model
     # itself — use the small cached model ("tiny") so the test stays fast; the
@@ -149,6 +155,7 @@ print(",".join(map(str, feats["text_embedding"].tolist())))
 def test_cache_versioning_isolation(tmp_path):
     """Assert feature cache keys respect FEATURE_VERSION."""
     from src.ml.config import FEATURE_VERSION
+
     extractor = MultimodalFeatureExtractor(cache_dir=tmp_path)
     feats = extractor.extract_single(
         video_path=None,
@@ -179,12 +186,16 @@ def test_video_file_resolver(tmp_path):
     (ig_dir / "C-R0zoex_pv.mp4").write_bytes(b"dummy")
 
     # Create manifest
-    m_df = pd.DataFrame([{
-        "platform": "facebook",
-        "post_id": "manifest_post_100",
-        "url": "https://www.facebook.com/watch/?v=123456789",
-        "status": "success",
-    }])
+    m_df = pd.DataFrame(
+        [
+            {
+                "platform": "facebook",
+                "post_id": "manifest_post_100",
+                "url": "https://www.facebook.com/watch/?v=123456789",
+                "status": "success",
+            }
+        ]
+    )
     m_df.to_parquet(m_dir / "index_001.parquet")
 
     resolver = VideoFileResolver(video_dir=tmp_path)
@@ -207,6 +218,3 @@ def test_video_file_resolver(tmp_path):
     # 4. Unmatched
     res4 = resolver.resolve(platform="TT", url="https://www.tiktok.com/@user/video/999999999")
     assert res4 is None
-
-
-

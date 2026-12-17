@@ -17,7 +17,11 @@ def compute_engagement_rate(
     if total_engagement is not None:
         num = np.asarray(total_engagement, dtype=np.float64)
     else:
-        num = np.asarray(likes, dtype=np.float64) + np.asarray(comments, dtype=np.float64) + np.asarray(shares, dtype=np.float64)
+        num = (
+            np.asarray(likes, dtype=np.float64)
+            + np.asarray(comments, dtype=np.float64)
+            + np.asarray(shares, dtype=np.float64)
+        )
 
     den = np.asarray(views, dtype=np.float64)
     valid_mask = den > 0
@@ -55,7 +59,9 @@ def compute_retention_proxy(
     Represents the estimated average completion/replay ratio of the short-form video.
     """
     total_watch_seconds = np.asarray(hours, dtype=np.float64) * 3600.0
-    expected_full_watch_seconds = np.asarray(views, dtype=np.float64) * np.asarray(duration_s, dtype=np.float64)
+    expected_full_watch_seconds = np.asarray(views, dtype=np.float64) * np.asarray(
+        duration_s, dtype=np.float64
+    )
 
     valid_mask = expected_full_watch_seconds > 0
     retention = np.zeros_like(total_watch_seconds, dtype=np.float64)

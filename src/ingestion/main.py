@@ -21,13 +21,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import pandas as pd  # noqa: E402
 
 from src.ingestion.clean import clean_dataframe  # noqa: E402
-from utils.config import resolve_path  # noqa: E402
+from utils.config import resolve_project_path  # noqa: E402
 
 # Platforms whose short-form content (Reels/Shorts/TikToks/tweets) we keep.
 DEFAULT_PLATFORMS = ["FB", "IG", "TT", "YT"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse command-line arguments for dataset ingestion."""
     parser = argparse.ArgumentParser(description="Ingest & clean All Blacks short-form posts.")
     parser.add_argument(
         "--input",
@@ -62,10 +63,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Clean the raw dataset and write Parquet, CSV, and summary files."""
     args = parse_args(argv)
 
-    input_path = resolve_path("RAW_DATA_PATH", "data/raw/Post level data 2023 - 2026 - Funnel data.csv")
-    output_path = resolve_path("CLEAN_DATA_PATH", "data/processed/posts_clean.parquet")
+    input_path = resolve_project_path("RAW_DATA_PATH", "data/raw/posts.csv")
+    output_path = resolve_project_path("CLEAN_DATA_PATH", "data/processed/posts_clean.parquet")
     if args.input:
         input_path = Path(args.input).expanduser().resolve()
     if args.output:
@@ -85,9 +87,19 @@ def main(argv: list[str] | None = None) -> int:
     output_base = Path(str(output_path))
     if output_base.suffix.lower() not in (".parquet", ".csv"):
         # Pointed at a bare stem/dir -> build a parquet name from it.
-        output_base = output_base / "posts_clean" if output_base.suffix == "" else output_base.with_suffix(".parquet")
-    parquet_path = output_base if output_base.suffix.lower() == ".parquet" else output_base.with_suffix(".parquet")
-    csv_path = output_base if output_base.suffix.lower() == ".csv" else output_base.with_suffix(".csv")
+        output_base = (
+            output_base / "posts_clean"
+            if output_base.suffix == ""
+            else output_base.with_suffix(".parquet")
+        )
+    parquet_path = (
+        output_base
+        if output_base.suffix.lower() == ".parquet"
+        else output_base.with_suffix(".parquet")
+    )
+    csv_path = (
+        output_base if output_base.suffix.lower() == ".csv" else output_base.with_suffix(".csv")
+    )
 
     output_base.parent.mkdir(parents=True, exist_ok=True)
     clean.to_parquet(parquet_path, index=False)

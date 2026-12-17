@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -11,7 +12,7 @@ try:
 except ImportError:
     import pickle as joblib
 
-from sklearn.ensemble import HistGradientBoostingRegressor, HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 
 
 class EngagementScoringModel:
@@ -131,7 +132,9 @@ class EngagementScoringModel:
                 sum_imp = sum(importances) or 1.0
                 self._importances = np.array([v / sum_imp for v in importances])
             except Exception:
-                self._importances = np.ones(len(self.feature_names_)) / max(1, len(self.feature_names_))
+                self._importances = np.ones(len(self.feature_names_)) / max(
+                    1, len(self.feature_names_)
+                )
 
             self.is_fitted = True
             return self
@@ -200,7 +203,11 @@ class EngagementScoringModel:
         if not self.is_fitted or self._importances is None:
             return []
 
-        ranked = sorted(zip(self.feature_names_, self._importances), key=lambda x: x[1], reverse=True)
+        ranked = sorted(
+            zip(self.feature_names_, self._importances, strict=True),
+            key=lambda x: x[1],
+            reverse=True,
+        )
         return [(name, float(val)) for name, val in ranked[:top_k]]
 
     def save(self, file_path: str | Path) -> str:

@@ -18,19 +18,11 @@ from __future__ import annotations
 import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
-from utils.config import (
-    gcs_processed_bucket,
-    resolve_path,
-    video_concurrency,
-    video_gcs_prefix,
-    video_output_dir,
-)
-from utils.gcs import list_existing_objects, object_exists, sha256_file, upload_file
 from src.video.download import (
     SUPPORTED_EXTRACTORS,
     MediaResolutionError,
@@ -42,7 +34,14 @@ from src.video.download import (
     resolve,
 )
 from src.video.index import append_failed_sheet, append_index_shard
-
+from utils.config import (
+    gcs_processed_bucket,
+    resolve_project_path,
+    video_concurrency,
+    video_gcs_prefix,
+    video_output_dir,
+)
+from utils.gcs import list_existing_objects, object_exists, sha256_file, upload_file
 
 # Target schema for both the consolidated manifest and index shards.
 _MANIFEST_SCHEMA = [
@@ -103,16 +102,16 @@ def _gcs_object_name(post_id: str, platform: str) -> str:
 
 
 def _manifest_object_name() -> str:
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     # Microsecond suffix avoids name collisions between consecutive runs within
     # the same second (upload_file's skip-if-exists would otherwise drop the
     # second manifest silently).
-    return f"manifests/video_manifest_{ts}_{datetime.now(timezone.utc).strftime('%f')}.parquet"
+    return f"manifests/video_manifest_{ts}_{datetime.now(UTC).strftime('%f')}.parquet"
 
 
 def _status_object_name() -> str:
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"manifests/video_status_failed_{ts}_{datetime.now(timezone.utc).strftime('%f')}.parquet"
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return f"manifests/video_status_failed_{ts}_{datetime.now(UTC).strftime('%f')}.parquet"
 
 
 def _process_one(
@@ -149,7 +148,7 @@ def _process_one(
         "source_codec": None,
         "source_resolution": None,
         "error": None,
-        "processed_at": datetime.now(timezone.utc).isoformat(),
+        "processed_at": datetime.now(UTC).isoformat(),
         "transcode_args": None,
     }
 
@@ -167,7 +166,9 @@ def _process_one(
         print(f"[video][dry-run] {platform_code}/{post_id} -> {rec['gcs_path']}")
         return rec
 
-    already_in_gcs = (obj in existing_objects) if existing_objects is not None else object_exists(bucket, obj)
+    already_in_gcs = (
+        (obj in existing_objects) if existing_objects is not None else object_exists(bucket, obj)
+    )
     if already_in_gcs:
         rec["status"] = "skipped"
         print(f"[video] already in GCS, skipping: {rec['gcs_path']}")
@@ -321,21 +322,23 @@ def run_pipeline(
     concurrency = max(1, concurrency or video_concurrency())
     ncpu = os.cpu_count() or 4
     ffmpeg_threads = max(1, ncpu // concurrency) if concurrency > 1 else 0
-    run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = run_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     index_paths: list[str] = []
 
     df = posts_df.copy()
     if platforms:
         wanted_lower = {p.lower() for p in platforms}
         df["_resolver"] = (
-            df["platform"].astype(str).map(platform_code_to_name)
+            df["platform"]
+            .astype(str)
+            .map(platform_code_to_name)
             .fillna(df["platform"].astype(str).str.lower())
         )
         df = df[df["_resolver"].isin(wanted_lower)].drop(columns=["_resolver"])
 
     result = VideoJobResult()
-    all_records: list[dict] = []   # everything, for the final full manifest
-    pending: list[dict] = []       # incrementally flushed to index shards
+    all_records: list[dict] = []  # everything, for the final full manifest
+    pending: list[dict] = []  # incrementally flushed to index shards
 
     # Single batch call to GCS to discover all existing videos instantly
     # NOTE: on failure we fall back to ``None`` (not an empty set) so that
@@ -347,7 +350,9 @@ def run_pipeline(
         try:
             existing_objects = list_existing_objects(bucket, prefix=prefix)
         except Exception as exc:
-            print(f"[video] Note: could not pre-list GCS objects ({exc}); falling back to per-item check")
+            print(
+                f"[video] Note: could not pre-list GCS objects ({exc}); falling back to per-item check"
+            )
             existing_objects = None
 
     rows_to_process: list[dict] = []
@@ -360,7 +365,12 @@ def run_pipeline(
         post_id = media_id_from_url(str(url or ""), platform=platform_name)
         obj = _gcs_object_name(post_id, platform_name)
 
-        if not dry_run and skip_existing and existing_objects is not None and obj in existing_objects:
+        if (
+            not dry_run
+            and skip_existing
+            and existing_objects is not None
+            and obj in existing_objects
+        ):
             rec = {
                 "platform": platform_name,
                 "post_id": post_id,
@@ -375,7 +385,7 @@ def run_pipeline(
                 "source_codec": None,
                 "source_resolution": None,
                 "error": None,
-                "processed_at": datetime.now(timezone.utc).isoformat(),
+                "processed_at": datetime.now(UTC).isoformat(),
                 "transcode_args": None,
             }
             all_records.append(rec)
@@ -426,23 +436,32 @@ def run_pipeline(
 
     if concurrency == 1 or len(rows) <= 1:
         for row in rows:
-            _handle(_process_one(
-                row, bucket=bucket, dry_run=dry_run,
-                transcode=transcode_to_480p_enabled,
-                ffmpeg_threads=ffmpeg_threads,
-                existing_objects=existing_objects,
-                cookies=cookies,
-                cookies_from_browser=cookies_from_browser,
-            ))
+            _handle(
+                _process_one(
+                    row,
+                    bucket=bucket,
+                    dry_run=dry_run,
+                    transcode=transcode_to_480p_enabled,
+                    ffmpeg_threads=ffmpeg_threads,
+                    existing_objects=existing_objects,
+                    cookies=cookies,
+                    cookies_from_browser=cookies_from_browser,
+                )
+            )
     else:
         with ThreadPoolExecutor(max_workers=concurrency) as ex:
             futures = [
-                ex.submit(_process_one, row, bucket=bucket, dry_run=dry_run,
-                          transcode=transcode_to_480p_enabled,
-                          ffmpeg_threads=ffmpeg_threads,
-                          existing_objects=existing_objects,
-                          cookies=cookies,
-                          cookies_from_browser=cookies_from_browser)
+                ex.submit(
+                    _process_one,
+                    row,
+                    bucket=bucket,
+                    dry_run=dry_run,
+                    transcode=transcode_to_480p_enabled,
+                    ffmpeg_threads=ffmpeg_threads,
+                    existing_objects=existing_objects,
+                    cookies=cookies,
+                    cookies_from_browser=cookies_from_browser,
+                )
                 for row in rows
             ]
             # Collect results linearly so record ordering + summary stay simple.
@@ -461,7 +480,9 @@ def run_pipeline(
 
 def load_posts(path: str | None = None) -> pd.DataFrame:
     """Load the cleaned posts file (Parquet or CSV)."""
-    path = Path(path or resolve_path("CLEAN_DATA_PATH", "data/processed/posts_clean.parquet"))
+    path = Path(
+        path or resolve_project_path("CLEAN_DATA_PATH", "data/processed/posts_clean.parquet")
+    )
     if path.suffix.lower() == ".csv":
         return pd.read_csv(path)
     return pd.read_parquet(path)

@@ -1,4 +1,4 @@
-"""MinionsOS: Production-grade ML/AI Training and Optimization Engine for short-form social media videos.
+"""Viralytics: Production-grade ML/AI Training and Optimization Engine for short-form social media videos.
 
 Covers all 6 lifecycle phases:
 1. Multimodal Feature Extraction (Visual, Audio/Whisper, Text/Metadata)

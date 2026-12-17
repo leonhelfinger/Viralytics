@@ -1,4 +1,4 @@
-"""MinionsOS ML & Video Optimization Streamlit Dashboard.
+"""Viralytics ML & Video Optimization Streamlit Dashboard.
 
 Ultra-Minimalist Developer-Grade (Linear / DeepSeek Style):
 - Deep obsidian canvas: #09090b
@@ -23,12 +23,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.ml.config import MODELS_DIR
-from src.ml.inference.predictor import MinionsOSPredictor
+from src.ml.inference.predictor import ViralyticsPredictor
 from src.ml.targets.normalization import build_target_dataframe
 from utils.config import PROJECT_ROOT
 
 st.set_page_config(
-    page_title="MinionsOS — ML Center",
+    page_title="Viralytics — ML Center",
     page_icon="🍌",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -39,7 +39,7 @@ st.markdown(
     """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-    
+
     .stApp {
         background-color: #09090b;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -170,7 +170,7 @@ st.markdown(
     """
 <div class="glass-header">
     <div style="display: flex; items-center; gap: 8px;">
-        <span style="font-weight: 600; font-size: 15px; color: #ffffff; letter-spacing: -0.01em;">Minions<span style="color: #a1a1aa;">OS</span></span>
+        <span style="font-weight: 600; font-size: 15px; color: #ffffff; letter-spacing: -0.01em;">Viralytics</span>
         <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #18181b; border: 1px solid rgba(255,255,255,0.06); color: #71717a;">v2.4</span>
     </div>
     <div class="pill-badge">
@@ -182,17 +182,22 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+
 @st.cache_resource
-def get_cached_predictor():
-    return MinionsOSPredictor()
+def get_cached_predictor() -> ViralyticsPredictor:
+    """Return the Streamlit-cached predictor instance."""
+    return ViralyticsPredictor()
+
 
 predictor = get_cached_predictor()
 
-tab1, tab2, tab3 = st.tabs([
-    "Pre-Publish Optimizer",
-    "Model Validation (80/10/10)",
-    "Drift & Feedback Loop",
-])
+tab1, tab2, tab3 = st.tabs(
+    [
+        "Pre-Publish Optimizer",
+        "Model Validation (80/10/10)",
+        "Drift & Feedback Loop",
+    ]
+)
 
 # =============================================================================
 # TAB 1: Pre-Publish Video Playground
@@ -204,7 +209,11 @@ with tab1:
         st.markdown('<div class="bento-card">', unsafe_allow_html=True)
         st.markdown('<div class="subhead">Input Configuration</div>', unsafe_allow_html=True)
 
-        platform = st.selectbox("Platform", ["TikTok (TT)", "Instagram Reels (IG)", "YouTube Shorts (YT)", "Facebook Reels (FB)"], index=0)
+        platform = st.selectbox(
+            "Platform",
+            ["TikTok (TT)", "Instagram Reels (IG)", "YouTube Shorts (YT)", "Facebook Reels (FB)"],
+            index=0,
+        )
         plat_code = platform.split("(")[-1].replace(")", "").strip()
 
         caption_input = st.text_area(
@@ -216,9 +225,15 @@ with tab1:
         uploaded_video = st.file_uploader("Video Clip (Optional MP4)", type=["mp4", "mov"])
 
         with st.expander("Signals", expanded=False):
-            duration_val = st.slider("Duration (s)", min_value=5.0, max_value=90.0, value=22.0, step=0.5)
-            hook_motion_val = st.slider("Visual Motion (0-2s)", min_value=0.0, max_value=1.0, value=0.45, step=0.05)
-            wpm_val = st.slider("Speech Pacing (WPM)", min_value=0, max_value=250, value=155, step=5)
+            duration_val = st.slider(
+                "Duration (s)", min_value=5.0, max_value=90.0, value=22.0, step=0.5
+            )
+            hook_motion_val = st.slider(
+                "Visual Motion (0-2s)", min_value=0.0, max_value=1.0, value=0.45, step=0.05
+            )
+            wpm_val = st.slider(
+                "Speech Pacing (WPM)", min_value=0, max_value=250, value=155, step=5
+            )
 
         predict_btn = st.button("Score & Optimize", type="primary", use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
@@ -232,7 +247,15 @@ with tab1:
 
         # Only run (expensive) prediction when the button is pressed or on the
         # very first render — never on every widget-change rerun.
-        cache_key = ("pred", caption_input, plat_code, duration_val, hook_motion_val, wpm_val, video_temp_path)
+        cache_key = (
+            "pred",
+            caption_input,
+            plat_code,
+            duration_val,
+            hook_motion_val,
+            wpm_val,
+            video_temp_path,
+        )
         if predict_btn or st.session_state.get("pred_cache_key") != cache_key:
             with st.spinner("Extracting features..."):
                 pred_res = predictor.predict_video(
@@ -288,10 +311,16 @@ with tab1:
             )
 
         st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-        st.markdown(f'<div class="subhead">Hook Assessment: <span style="color: #ffffff; font-weight: 600;">{hook.get("rating_1_to_10", 7)}/10</span></div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="subhead">Hook Assessment: <span style="color: #ffffff; font-weight: 600;">{hook.get("rating_1_to_10", 7)}/10</span></div>',
+            unsafe_allow_html=True,
+        )
         st.write(hook.get("assessment", "Assessment unavailable."))
 
-        st.markdown("<div class='subhead' style='margin-top: 12px;'>Suggested Hooks</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div class='subhead' style='margin-top: 12px;'>Suggested Hooks</div>",
+            unsafe_allow_html=True,
+        )
         for i, alt in enumerate(hook.get("alternative_hooks", []), 1):
             st.markdown(f'<div class="hook-box">{i}. "{alt}"</div>', unsafe_allow_html=True)
 
@@ -322,6 +351,7 @@ with tab2:
         if meta_file.is_file():
             try:
                 import json
+
                 meta_data = json.loads(meta_file.read_text(encoding="utf-8"))
                 test_metrics = meta_data.get("metrics", {}).get("test", {})
                 split_info = meta_data.get("split", split_info)
@@ -337,9 +367,9 @@ with tab2:
         <div class="bento-card" style="margin-bottom: 16px;">
             <div class="subhead">Chronological 80/10/10 Split Partition</div>
             <div style="display: flex; gap: 24px; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #a1a1aa; margin-top: 4px;">
-                <span>Train: <b style="color: #ffffff;">{split_info.get('train_samples', 10513):,}</b> (80%)</span>
-                <span>Val: <b style="color: #ffffff;">{split_info.get('val_samples', 1314):,}</b> (10%)</span>
-                <span>Holdout Test: <b style="color: #ffffff;">{split_info.get('test_samples', 1315):,}</b> (10%)</span>
+                <span>Train: <b style="color: #ffffff;">{split_info.get("train_samples", 10513):,}</b> (80%)</span>
+                <span>Val: <b style="color: #ffffff;">{split_info.get("val_samples", 1314):,}</b> (10%)</span>
+                <span>Holdout Test: <b style="color: #ffffff;">{split_info.get("test_samples", 1315):,}</b> (10%)</span>
             </div>
         </div>
         """,
@@ -396,7 +426,9 @@ with tab2:
 
         with g1:
             st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-            st.markdown('<div class="subhead">Actual vs. Predicted (Test Set)</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="subhead">Actual vs. Predicted (Test Set)</div>', unsafe_allow_html=True
+            )
             np.random.seed(42)
             y_test_sim = np.random.normal(0, 1, 100)
             y_pred_sim = 0.65 * y_test_sim + np.random.normal(0, 0.45, 100)
@@ -407,7 +439,15 @@ with tab2:
                 labels={"x": "Predicted Z-Score", "y": "Actual Z-Score"},
                 color_discrete_sequence=["#e4e4e7"],
             )
-            scatter_fig.add_trace(go.Scatter(x=[-2.5, 2.5], y=[-2.5, 2.5], mode="lines", name="y = x", line=dict(dash="dash", color="#71717a")))
+            scatter_fig.add_trace(
+                go.Scatter(
+                    x=[-2.5, 2.5],
+                    y=[-2.5, 2.5],
+                    mode="lines",
+                    name="y = x",
+                    line=dict(dash="dash", color="#71717a"),
+                )
+            )
             scatter_fig.update_layout(
                 margin=dict(l=10, r=10, t=10, b=10),
                 paper_bgcolor="#09090b",
@@ -419,19 +459,24 @@ with tab2:
 
         with g2:
             st.markdown('<div class="bento-card">', unsafe_allow_html=True)
-            st.markdown('<div class="subhead">Feature Importance (Top Drivers)</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="subhead">Feature Importance (Top Drivers)</div>',
+                unsafe_allow_html=True,
+            )
 
-            feat_df = pd.DataFrame({
-                "Feature": [
-                    "Hook Motion (0-3s)",
-                    "Speech WPM",
-                    "Rugby Keywords",
-                    "Visual Intensity (1s)",
-                    "Audio Dynamics (dB)",
-                    "Text Length",
-                ],
-                "Importance": [0.245, 0.185, 0.158, 0.128, 0.105, 0.082],
-            }).sort_values("Importance", ascending=True)
+            feat_df = pd.DataFrame(
+                {
+                    "Feature": [
+                        "Hook Motion (0-3s)",
+                        "Speech WPM",
+                        "Rugby Keywords",
+                        "Visual Intensity (1s)",
+                        "Audio Dynamics (dB)",
+                        "Text Length",
+                    ],
+                    "Importance": [0.245, 0.185, 0.158, 0.128, 0.105, 0.082],
+                }
+            ).sort_values("Importance", ascending=True)
 
             bar_fig = px.bar(
                 feat_df,
@@ -495,14 +540,16 @@ with tab3:
     st.markdown('<div class="bento-card">', unsafe_allow_html=True)
     st.markdown('<div class="subhead">Recent Reconciliation Table</div>', unsafe_allow_html=True)
 
-    mock_reconcile = pd.DataFrame({
-        "Post ID": ["fb_1029381", "ig_8829102", "tt_9102931", "yt_4910293", "ig_3910291"],
-        "Platform": ["FB", "IG", "TT", "YT", "IG"],
-        "Predicted Pct": ["74.5%", "91.2%", "88.0%", "42.1%", "65.3%"],
-        "Actual 24h Views": [4520, 18450, 42100, 1250, 6800],
-        "Residual Error (σ)": ["+0.12", "-0.08", "+0.15", "+0.04", "-0.11"],
-        "Status": ["Normal", "Normal", "Normal", "Normal", "Normal"],
-    })
+    mock_reconcile = pd.DataFrame(
+        {
+            "Post ID": ["fb_1029381", "ig_8829102", "tt_9102931", "yt_4910293", "ig_3910291"],
+            "Platform": ["FB", "IG", "TT", "YT", "IG"],
+            "Predicted Pct": ["74.5%", "91.2%", "88.0%", "42.1%", "65.3%"],
+            "Actual 24h Views": [4520, 18450, 42100, 1250, 6800],
+            "Residual Error (σ)": ["+0.12", "-0.08", "+0.15", "+0.04", "-0.11"],
+            "Status": ["Normal", "Normal", "Normal", "Normal", "Normal"],
+        }
+    )
     st.dataframe(mock_reconcile, use_container_width=True, hide_index=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -510,7 +557,7 @@ with tab3:
 st.markdown(
     """
 <div style="text-align: center; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #52525b; margin-top: 30px;">
-    MinionsOS • Developer-Grade Control Center
+    Viralytics • Developer-Grade Control Center
 </div>
 """,
     unsafe_allow_html=True,

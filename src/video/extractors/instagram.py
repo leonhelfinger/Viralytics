@@ -9,6 +9,7 @@ class InstagramExtractor(BaseExtractor):
     platform_name = "instagram"
 
     def extract_id(self, url: str) -> str:
+        """Return the Instagram shortcode from the URL path."""
         clean = str(url).split("?")[0].split("#")[0].rstrip("/")
         segs = [s for s in clean.split("/") if s]
         return segs[-1] if segs else clean

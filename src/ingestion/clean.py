@@ -42,9 +42,20 @@ COLUMN_MAP = {
 
 # Order of the project schema columns in the output.
 COLUMN_ORDER = [
-    "campaign", "year", "page", "platform", "media_type",
-    "category_l0", "category_l1", "category_l2",
-    "url", "content", "cost_nzd", "views", "hours", "engagement",
+    "campaign",
+    "year",
+    "page",
+    "platform",
+    "media_type",
+    "category_l0",
+    "category_l1",
+    "category_l2",
+    "url",
+    "content",
+    "cost_nzd",
+    "views",
+    "hours",
+    "engagement",
 ]
 
 # Latest schema marker consumers use to detect structural changes.
@@ -146,8 +157,17 @@ def clean_dataframe(
     summary.counts["after_media_type_filter"] = len(df)
 
     # Trim strings and fix dtypes.
-    for col in ["campaign", "page", "platform", "media_type",
-                "category_l0", "category_l1", "category_l2", "url", "content"]:
+    for col in [
+        "campaign",
+        "page",
+        "platform",
+        "media_type",
+        "category_l0",
+        "category_l1",
+        "category_l2",
+        "url",
+        "content",
+    ]:
         df[col] = _clean_string(df[col])
     df["year"] = pd.to_numeric(df["year"], errors="coerce").astype("Int64")
     for col in ["cost_nzd", "views", "hours", "engagement"]:

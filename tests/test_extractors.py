@@ -24,4 +24,7 @@ def test_youtube_extractor_id():
 
 def test_tiktok_extractor_id():
     ext = TikTokExtractor()
-    assert ext.extract_id("https://www.tiktok.com/@allblacks/video/7234567890123456789") == "7234567890123456789"
+    assert (
+        ext.extract_id("https://www.tiktok.com/@allblacks/video/7234567890123456789")
+        == "7234567890123456789"
+    )

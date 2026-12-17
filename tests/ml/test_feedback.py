@@ -61,24 +61,30 @@ def test_compute_psi_identical_vs_shifted():
 
 def test_check_retraining_trigger():
     rng = np.random.default_rng(42)
-    baseline_df = pd.DataFrame({
-        "hook_motion_score": rng.normal(0.2, 0.05, 200),
-        "wpm": rng.normal(150, 15, 200),
-    })
+    baseline_df = pd.DataFrame(
+        {
+            "hook_motion_score": rng.normal(0.2, 0.05, 200),
+            "wpm": rng.normal(150, 15, 200),
+        }
+    )
 
     # Non-drifted current
-    current_ok = pd.DataFrame({
-        "hook_motion_score": rng.normal(0.2, 0.05, 200),
-        "wpm": rng.normal(150, 15, 200),
-    })
+    current_ok = pd.DataFrame(
+        {
+            "hook_motion_score": rng.normal(0.2, 0.05, 200),
+            "wpm": rng.normal(150, 15, 200),
+        }
+    )
     res_ok = check_retraining_trigger(baseline_df, current_ok)
     assert res_ok["retrain_required"] is False
 
     # Drifted current
-    current_drifted = pd.DataFrame({
-        "hook_motion_score": rng.normal(0.9, 0.2, 200),
-        "wpm": rng.normal(240, 30, 200),
-    })
+    current_drifted = pd.DataFrame(
+        {
+            "hook_motion_score": rng.normal(0.9, 0.2, 200),
+            "wpm": rng.normal(240, 30, 200),
+        }
+    )
     res_drift = check_retraining_trigger(baseline_df, current_drifted)
     assert res_drift["retrain_required"] is True
 
@@ -93,12 +99,16 @@ def test_psi_baseline_roundtrip_and_monitor(tmp_path):
 
     # Same distribution -> PSI near zero.
     current_same = rng.normal(135.0, 30.0, 500)
-    psi_same = compute_psi_from_baseline(current_same, baseline["wpm"]["edges"], baseline["wpm"]["expected"])
+    psi_same = compute_psi_from_baseline(
+        current_same, baseline["wpm"]["edges"], baseline["wpm"]["expected"]
+    )
     assert psi_same < 0.1
 
     # Shifted distribution -> PSI clearly positive.
     current_shifted = rng.normal(100.0, 30.0, 500)
-    psi_shifted = compute_psi_from_baseline(current_shifted, baseline["wpm"]["edges"], baseline["wpm"]["expected"])
+    psi_shifted = compute_psi_from_baseline(
+        current_shifted, baseline["wpm"]["edges"], baseline["wpm"]["expected"]
+    )
     assert psi_shifted > psi_same
 
     # Monitor round-trip: in-distribution -> no drift; shifted -> drift.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -50,10 +51,12 @@ def test_mae_rmse_r2():
 
 
 def test_chronological_split():
-    df = pd.DataFrame({
-        "year": [2022, 2023, 2024, 2025, 2026],
-        "value": [10, 20, 30, 40, 50],
-    })
+    df = pd.DataFrame(
+        {
+            "year": [2022, 2023, 2024, 2025, 2026],
+            "value": [10, 20, 30, 40, 50],
+        }
+    )
     train, test = chronological_split(df, time_col="year", train_ratio=0.6)
     assert len(train) == 3
     assert len(test) == 2
@@ -77,26 +80,29 @@ def test_generate_backtest_report():
         "feature_importances": [("wpm", 0.35), ("hook_motion_score", 0.28)],
     }
     report = generate_backtest_report(results)
-    assert "MinionsOS Model Backtesting" in report
+    assert "Viralytics Model Backtesting" in report
     assert "0.8500" in report
     assert "wpm" in report
 
 
 def test_run_backtest_shuffled_rows_alignment(tmp_path):
     from src.ml.evaluation.backtesting import run_backtest
+
     # Construct shuffled posts across years 2022 to 2025
-    df_posts = pd.DataFrame({
-        "post_id": [f"post_{i}" for i in range(12)],
-        "url": [f"https://instagram.com/p/{i}" for i in range(12)],
-        "platform": ["IG"] * 12,
-        "content": [f"Post caption {i} #rugby" for i in range(12)],
-        "published_at": ["2023-01-01T00:00:00Z"] * 12,
-        "year": [2025, 2022, 2024, 2023, 2025, 2022, 2023, 2024, 2025, 2022, 2023, 2024],
-        "views": [1000 * (i + 1) for i in range(12)],
-        "likes": [100 * (i + 1) for i in range(12)],
-        "comments": [10 * (i + 1) for i in range(12)],
-        "shares": [5 * (i + 1) for i in range(12)],
-    })
+    df_posts = pd.DataFrame(
+        {
+            "post_id": [f"post_{i}" for i in range(12)],
+            "url": [f"https://instagram.com/p/{i}" for i in range(12)],
+            "platform": ["IG"] * 12,
+            "content": [f"Post caption {i} #rugby" for i in range(12)],
+            "published_at": ["2023-01-01T00:00:00Z"] * 12,
+            "year": [2025, 2022, 2024, 2023, 2025, 2022, 2023, 2024, 2025, 2022, 2023, 2024],
+            "views": [1000 * (i + 1) for i in range(12)],
+            "likes": [100 * (i + 1) for i in range(12)],
+            "comments": [10 * (i + 1) for i in range(12)],
+            "shares": [5 * (i + 1) for i in range(12)],
+        }
+    )
 
     res = run_backtest(df_posts, split_ratio=0.75, output_dir=tmp_path)
     assert res["train_samples"] > 0
@@ -107,18 +113,21 @@ def test_run_backtest_shuffled_rows_alignment(tmp_path):
 
 def test_walk_forward_validation(tmp_path):
     from src.ml.evaluation.walk_forward import run_walk_forward_validation
-    df_posts = pd.DataFrame({
-        "post_id": [f"post_{i}" for i in range(24)],
-        "url": [f"https://instagram.com/p/{i}" for i in range(24)],
-        "platform": ["IG", "FB", "TT", "YT"] * 6,
-        "content": [f"Post caption {i} #rugby" for i in range(24)],
-        "published_at": ["2023-01-01T00:00:00Z"] * 24,
-        "year": [2022] * 8 + [2023] * 8 + [2024] * 8,
-        "views": [1000 * (i + 1) for i in range(24)],
-        "likes": [50 * ((i % 7) + 1) for i in range(24)],
-        "comments": [10 * ((i % 3) + 1) for i in range(24)],
-        "shares": [5 * ((i % 4) + 1) for i in range(24)],
-    })
+
+    df_posts = pd.DataFrame(
+        {
+            "post_id": [f"post_{i}" for i in range(24)],
+            "url": [f"https://instagram.com/p/{i}" for i in range(24)],
+            "platform": ["IG", "FB", "TT", "YT"] * 6,
+            "content": [f"Post caption {i} #rugby" for i in range(24)],
+            "published_at": ["2023-01-01T00:00:00Z"] * 24,
+            "year": [2022] * 8 + [2023] * 8 + [2024] * 8,
+            "views": [1000 * (i + 1) for i in range(24)],
+            "likes": [50 * ((i % 7) + 1) for i in range(24)],
+            "comments": [10 * ((i % 3) + 1) for i in range(24)],
+            "shares": [5 * ((i % 4) + 1) for i in range(24)],
+        }
+    )
 
     wf_results = run_walk_forward_validation(
         df_posts,
@@ -140,17 +149,19 @@ def test_walk_forward_degeneracy_filtering(tmp_path):
     from src.ml.evaluation.walk_forward import run_walk_forward_validation
 
     # Year 2022 has constant engagement (std=0), while 2023 & 2024 have valid varying engagement
-    df_posts = pd.DataFrame({
-        "post_id": [f"post_{i}" for i in range(24)],
-        "url": [f"https://instagram.com/p/{i}" for i in range(24)],
-        "platform": ["TT"] * 8 + ["IG", "FB", "TT", "YT"] * 4,
-        "content": [f"Post caption {i} #rugby" for i in range(24)],
-        "published_at": ["2023-01-01T00:00:00Z"] * 24,
-        "year": [2022] * 8 + [2023] * 8 + [2024] * 8,
-        # Constant ER in 2022 (first 8 rows), varying in 2023 & 2024
-        "views": [0] * 8 + [1000 * (i + 1) for i in range(8, 24)],
-        "engagement": [0] * 8 + [50 * ((i % 5) + 1) for i in range(8, 24)],
-    })
+    df_posts = pd.DataFrame(
+        {
+            "post_id": [f"post_{i}" for i in range(24)],
+            "url": [f"https://instagram.com/p/{i}" for i in range(24)],
+            "platform": ["TT"] * 8 + ["IG", "FB", "TT", "YT"] * 4,
+            "content": [f"Post caption {i} #rugby" for i in range(24)],
+            "published_at": ["2023-01-01T00:00:00Z"] * 24,
+            "year": [2022] * 8 + [2023] * 8 + [2024] * 8,
+            # Constant ER in 2022 (first 8 rows), varying in 2023 & 2024
+            "views": [0] * 8 + [1000 * (i + 1) for i in range(8, 24)],
+            "engagement": [0] * 8 + [50 * ((i % 5) + 1) for i in range(8, 24)],
+        }
+    )
 
     wf_results = run_walk_forward_validation(
         df_posts,
@@ -165,6 +176,3 @@ def test_walk_forward_degeneracy_filtering(tmp_path):
     assert wf_results["num_valid_folds"] == 1
     assert len(wf_results["degenerate_folds"]) == 1
     assert "spearman_rho" in wf_results["pooled_metrics"]
-
-
-

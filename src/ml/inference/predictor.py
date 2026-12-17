@@ -1,10 +1,11 @@
-"""MinionsOS End-to-End Predictor and Pre-Publish Video Evaluator."""
+"""Viralytics End-to-End Predictor and Pre-Publish Video Evaluator."""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
 from typing import Any
+
 import joblib
 import pandas as pd
 
@@ -34,15 +35,19 @@ def _as_num(value: Any, default: float = 0.0) -> float:
         return float(default)
 
 
-class MinionsOSPredictor:
+class ViralyticsPredictor:
     """Pre-publishing video analysis & viral optimization engine."""
 
-    def __init__(self, model_path: str | Path | None = None, pca_path: str | Path | None = None) -> None:
+    def __init__(
+        self, model_path: str | Path | None = None, pca_path: str | Path | None = None
+    ) -> None:
         ensure_ml_directories()
         self.feature_extractor = MultimodalFeatureExtractor()
         self.generative_optimizer = GenerativeContentOptimizer()
 
-        self.model_path = Path(model_path) if model_path else (MODELS_DIR / "minions_scoring_model.joblib")
+        self.model_path = (
+            Path(model_path) if model_path else (MODELS_DIR / "minions_scoring_model.joblib")
+        )
         self.pca_path = Path(pca_path) if pca_path else (MODELS_DIR / "minions_pca_clip.joblib")
 
         self.model: Any | None = None
@@ -93,10 +98,14 @@ class MinionsOSPredictor:
     def _normalize_platform(self, platform: str) -> str:
         """Normalize platform name to canonical 2-letter uppercase code (IG, FB, TT, YT)."""
         mapping = {
-            "instagram": "IG", "ig": "IG",
-            "facebook": "FB", "fb": "FB",
-            "tiktok": "TT", "tt": "TT",
-            "youtube": "YT", "yt": "YT",
+            "instagram": "IG",
+            "ig": "IG",
+            "facebook": "FB",
+            "fb": "FB",
+            "tiktok": "TT",
+            "tt": "TT",
+            "youtube": "YT",
+            "yt": "YT",
         }
         clean = str(platform or "IG").lower().strip()
         return mapping.get(clean, platform.upper())
@@ -104,7 +113,9 @@ class MinionsOSPredictor:
     def get_model_for_platform(self, platform: str) -> tuple[Any, str]:
         """Select platform-specific model if available, otherwise fall back to pooled model."""
         plat_code = self._normalize_platform(platform)
-        if plat_code in self.platform_models and getattr(self.platform_models[plat_code], "is_fitted", False):
+        if plat_code in self.platform_models and getattr(
+            self.platform_models[plat_code], "is_fitted", False
+        ):
             return self.platform_models[plat_code], f"platform_{plat_code}"
         if self.model is not None and getattr(self.model, "is_fitted", False):
             return self.model, "pooled"
@@ -115,8 +126,9 @@ class MinionsOSPredictor:
         dataset_path = PROJECT_ROOT / "data" / "processed" / "posts_clean.parquet"
         if dataset_path.is_file():
             try:
-                from src.ml.models.trainer import MinionsTrainer
-                trainer = MinionsTrainer(models_dir=MODELS_DIR)
+                from src.ml.models.trainer import ViralyticsTrainer
+
+                trainer = ViralyticsTrainer(models_dir=MODELS_DIR)
                 df = pd.read_parquet(dataset_path)
                 trainer.train_pipeline(df.head(100))
                 if self.model_path.is_file():
@@ -129,7 +141,9 @@ class MinionsOSPredictor:
         dummy_model = EngagementScoringModel()
         feat_dict = self.feature_extractor.extract_single(None, "Sample post", "IG")
         _, names = self.feature_extractor.to_flat_feature_vector(feat_dict)
-        X_dummy = pd.DataFrame([dict(zip(names, [0.0] * len(names))) for _ in range(5)])
+        X_dummy = pd.DataFrame(
+            [dict(zip(names, [0.0] * len(names), strict=True)) for _ in range(5)]
+        )
         y_dummy = pd.Series([0.0, 1.0, -0.5, 0.5, 0.0])
         dummy_model.fit(X_dummy, y_dummy, feature_names=names)
         self.model = dummy_model
@@ -166,7 +180,7 @@ class MinionsOSPredictor:
         )
 
         flat_vec, col_names = self.feature_extractor.to_flat_feature_vector(features)
-        X_df = pd.DataFrame([dict(zip(col_names, flat_vec))])
+        X_df = pd.DataFrame([dict(zip(col_names, flat_vec, strict=True))])
 
         # Apply PCA dimensionality reduction ONLY if the active model was
         # actually trained on PCA columns. A leftover minions_pca_clip.joblib
@@ -193,6 +207,7 @@ class MinionsOSPredictor:
             else:
                 # Normal approximation for z-score to percentile
                 from scipy.stats import norm
+
                 pred_percentile = float(norm.cdf(pred_zscore) * 100.0)
 
             if hasattr(active_model, "predict_top_performer_prob"):

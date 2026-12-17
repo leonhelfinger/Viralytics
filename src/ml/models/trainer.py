@@ -1,10 +1,12 @@
-"""End-to-end MinionsOS Model Training Orchestrator with 80/10/10 Chronological Split."""
+"""End-to-end Viralytics Model Training Orchestrator with 80/10/10 Chronological Split."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 import pandas as pd
 
 from src.ml.config import (
@@ -21,7 +23,6 @@ from src.ml.features.pipeline import MultimodalFeatureExtractor
 from src.ml.models.ranking import EngagementRankingModel
 from src.ml.models.scoring import EngagementScoringModel
 from src.ml.targets.normalization import build_target_dataframe, fit_apply_targets
-import numpy as np
 
 
 def _build_cohort_id(df: pd.DataFrame, granularity: str = "quarter") -> pd.Series:
@@ -43,7 +44,7 @@ def _build_cohort_id(df: pd.DataFrame, granularity: str = "quarter") -> pd.Serie
     return plat + "_" + year + "_Q1"
 
 
-class MinionsTrainer:
+class ViralyticsTrainer:
     """Orchestrates end-to-end dataset preparation, feature extraction, 80/10/10 model fitting, and checkpointing."""
 
     def __init__(self, models_dir: Path | str | None = None) -> None:
@@ -83,8 +84,27 @@ class MinionsTrainer:
 
         # Align targets with features
         feature_cols = [c for c in df_features.columns if c not in ["url", "platform"]]
-        raw_target_cols = [c for c in ["year", "published_at", "platform", "page", "views", "is_labeled", "target_er_log", "target_views_log"] if c in df_targets.columns]
-        df_merged = pd.concat([df_features[feature_cols].reset_index(drop=True), df_targets[raw_target_cols].reset_index(drop=True)], axis=1)
+        raw_target_cols = [
+            c
+            for c in [
+                "year",
+                "published_at",
+                "platform",
+                "page",
+                "views",
+                "is_labeled",
+                "target_er_log",
+                "target_views_log",
+            ]
+            if c in df_targets.columns
+        ]
+        df_merged = pd.concat(
+            [
+                df_features[feature_cols].reset_index(drop=True),
+                df_targets[raw_target_cols].reset_index(drop=True),
+            ],
+            axis=1,
+        )
 
         # Drop unlabeled rows (missing engagement / non-positive views) before training
         n_before = len(df_merged)
@@ -116,13 +136,22 @@ class MinionsTrainer:
         sample_weight = None
         if time_decay_weight and "year" in train_df.columns:
             max_year = float(train_df["year"].max())
-            sample_weight = np.power(time_decay_base, np.maximum(0.0, max_year - train_df["year"].to_numpy(dtype=np.float32)))
+            sample_weight = np.power(
+                time_decay_base,
+                np.maximum(0.0, max_year - train_df["year"].to_numpy(dtype=np.float32)),
+            )
 
         # 4. Fit Model on Train Set (80%)
         if model_type == "ranking":
             cohort_train = _build_cohort_id(train_df)
             model = EngagementRankingModel()
-            model.fit(X_train, y_train, cohort_ids=cohort_train, feature_names=feature_cols, sample_weight=sample_weight)
+            model.fit(
+                X_train,
+                y_train,
+                cohort_ids=cohort_train,
+                feature_names=feature_cols,
+                sample_weight=sample_weight,
+            )
         else:
             model = EngagementScoringModel()
             model.fit(X_train, y_train, feature_names=feature_cols, sample_weight=sample_weight)
@@ -200,8 +229,27 @@ class MinionsTrainer:
             df_features = self.feature_extractor.extract_dataframe(df_targets, video_dir=video_dir)
 
         feature_cols = [c for c in df_features.columns if c not in ["url", "platform"]]
-        raw_target_cols = [c for c in ["year", "published_at", "platform", "page", "views", "is_labeled", "target_er_log", "target_views_log"] if c in df_targets.columns]
-        df_merged = pd.concat([df_features[feature_cols].reset_index(drop=True), df_targets[raw_target_cols].reset_index(drop=True)], axis=1)
+        raw_target_cols = [
+            c
+            for c in [
+                "year",
+                "published_at",
+                "platform",
+                "page",
+                "views",
+                "is_labeled",
+                "target_er_log",
+                "target_views_log",
+            ]
+            if c in df_targets.columns
+        ]
+        df_merged = pd.concat(
+            [
+                df_features[feature_cols].reset_index(drop=True),
+                df_targets[raw_target_cols].reset_index(drop=True),
+            ],
+            axis=1,
+        )
 
         # Drop unlabeled rows (missing engagement / non-positive views) before training
         df_merged = df_merged[df_merged["target_er_log"].notna()].reset_index(drop=True)
@@ -235,12 +283,21 @@ class MinionsTrainer:
             sample_weight = None
             if time_decay_weight and "year" in train_df.columns:
                 max_year = float(train_df["year"].max())
-                sample_weight = np.power(time_decay_base, np.maximum(0.0, max_year - train_df["year"].to_numpy(dtype=np.float32)))
+                sample_weight = np.power(
+                    time_decay_base,
+                    np.maximum(0.0, max_year - train_df["year"].to_numpy(dtype=np.float32)),
+                )
 
             if model_type == "ranking":
                 cohort_plat = _build_cohort_id(train_df)
                 model = EngagementRankingModel()
-                model.fit(X_train, y_train, cohort_ids=cohort_plat, feature_names=feature_cols, sample_weight=sample_weight)
+                model.fit(
+                    X_train,
+                    y_train,
+                    cohort_ids=cohort_plat,
+                    feature_names=feature_cols,
+                    sample_weight=sample_weight,
+                )
             else:
                 model = EngagementScoringModel()
                 model.fit(X_train, y_train, feature_names=feature_cols, sample_weight=sample_weight)
@@ -329,4 +386,3 @@ class MinionsTrainer:
             "platforms": platforms,
             "df_features": df_features,
         }
-

@@ -1,8 +1,8 @@
-"""ML-specific configuration and hyperparameter defaults for MinionsOS."""
+"""ML-specific configuration and hyperparameter defaults for Viralytics."""
 
 from __future__ import annotations
 
-from utils.config import PROJECT_ROOT, get
+from utils.config import PROJECT_ROOT, get_env
 
 # Storage Directories
 ML_DATA_DIR = PROJECT_ROOT / "data" / "ml"
@@ -13,8 +13,14 @@ FEEDBACK_DIR = ML_DATA_DIR / "feedback"
 
 # Feature Extraction & Versioning
 FEATURE_VERSION: str = "v3.0_clip_whisper"
-VISUAL_EMBEDDER: str = get("VISUAL_EMBEDDER", "clip_vit_b32")  # "clip_vit_b32" or "histogram"
+VISUAL_EMBEDDER: str = get_env("VISUAL_EMBEDDER", "clip_vit_b32")  # "clip_vit_b32" or "histogram"
 CLIP_MODEL_NAME: str = "openai/clip-vit-base-patch32"
+# Pin the Hugging Face Hub revision so retagging a model cannot silently change
+# the weights used by training and serving. This commit is the ViT-B/32 snapshot.
+CLIP_MODEL_REVISION: str = get_env(
+    "CLIP_MODEL_REVISION",
+    "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+)
 EMBEDDING_DIM_CLIP: int = 512
 EMBEDDING_DIM_HISTOGRAM: int = 128
 EMBEDDING_DIM_VISUAL: int = 512 if VISUAL_EMBEDDER == "clip_vit_b32" else 128
@@ -41,6 +47,7 @@ TRAIN_TEST_SPLIT_RATIO: float = 0.80
 # Active Learning & Drift Detection
 PSI_DRIFT_THRESHOLD: float = 0.25
 KS_ALPHA: float = 0.05
+
 
 def ensure_ml_directories() -> None:
     """Ensure all required ML directories exist on disk."""

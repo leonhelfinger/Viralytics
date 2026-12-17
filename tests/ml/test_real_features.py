@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.ml.config import WHISPER_MODEL_NAME
 from src.ml.features import audio as audio_mod
 from src.ml.features.visual import CLIPVisualEmbedder, extract_visual_features
 
 
+@pytest.mark.integration
 def test_clip_embedder_produces_512_dim():
     """The CLIP ViT-B/32 embedder returns 512-dim normalized vectors per frame."""
+    pytest.importorskip("torchvision")
+
     embedder = CLIPVisualEmbedder.get_instance()
     frames = [np.full((64, 64, 3), 128, dtype=np.uint8)]
     out = embedder.embed_frames(frames)
@@ -27,9 +33,13 @@ def test_histogram_fallback_remains_128_dim():
     assert feats["scene_cut_count"] == 0
 
 
+@pytest.mark.integration
 def test_feature_matrix_has_real_clip_coverage():
     """The assembled 13,142-row matrix must contain REAL CLIP/audio features for >90% of rows."""
-    df = pd.read_parquet("data/ml/features/full_feature_matrix.parquet")
+    matrix_path = Path("data/ml/features/full_feature_matrix.parquet")
+    if not matrix_path.is_file():
+        pytest.skip("Private feature matrix is not available")
+    df = pd.read_parquet(matrix_path)
     assert len(df) >= 13000
     clip = [c for c in df.columns if c.startswith("visual_embedding_mean_")]
     assert len(clip) == 512

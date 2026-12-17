@@ -1,202 +1,373 @@
-# MinionsOS — Multimodal Short-Form Content Optimisation
+# Viralytics
 
-MinionsOS predicts the engagement of short-form social video **before it is
-published** and gives content teams actionable pre-publishing recommendations.
-It ingests a historical social-media funnel dataset, extracts multimodal
-features from the actual videos (visual, audio, text, timing, content
-category), trains platform-specific engagement models with leakage-free
-evaluation, and serves the result through a production REST API on Google
-Cloud Run.
+[![CI](https://github.com/leonhelfinger/Viralytics/actions/workflows/ci.yml/badge.svg)](https://github.com/leonhelfinger/Viralytics/actions/workflows/ci.yml)
 
-The system is built for the All Blacks short-form content operation
-(Facebook, Instagram, TikTok, YouTube) and is designed so that every reported
-number is auditable: all metrics are produced by scripts that read real
-artifacts, with no fabricated labels and no hidden lookahead.
+Viralytics is a decision-support system for short-form video teams. It estimates
+how a proposed post is likely to rank against an account's historical posts,
+explains the signals behind that estimate, and suggests concrete hook and
+caption improvements before publication.
 
----
+The project ingests a historical social-media dataset, extracts multimodal
+features from videos and captions, trains platform-specific ranking models with
+leakage-aware evaluation, and serves them through a small authenticated HTTP
+API. It is a **prioritisation tool**, not a guarantee of virality.
 
-## Table of Contents
+> **Viralytics** is the public project name. Some compatibility identifiers,
+> including the `MINIONS_*` environment variables and legacy
+> `minions_*.joblib` model artifact names, are retained so existing deployments
+> continue to work.
 
-- [Why this exists](#why-this-exists)
+## Contents
+
+- [Key features](#key-features)
+- [Architecture](#architecture)
 - [Repository layout](#repository-layout)
-- [Pipeline overview](#pipeline-overview)
-- [Feature engineering](#feature-engineering)
-- [Targets and honest evaluation](#targets-and-honest-evaluation)
-- [Models](#models)
-- [Results](#results)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [How it works](#how-it-works)
+- [Reference results](#reference-results)
 - [Deployment](#deployment)
-- [Quickstart](#quickstart)
+- [Development and quality checks](#development-and-quality-checks)
+- [Roadmap](#roadmap)
+- [Contributing and security](#contributing-and-security)
 - [Known limitations](#known-limitations)
+- [License](#license)
 
----
+## Key features
 
-## Why this exists
+- **Multimodal features** — CLIP visual embeddings and video dynamics, Whisper
+  audio/transcript features, caption/text features, content categories, and
+  temporal features from real publish timestamps.
+- **Leakage-aware evaluation** — chronological train/validation/test splits and
+  expanding-window walk-forward validation. Normalisation statistics are fitted
+  on training rows only.
+- **Platform-specific scoring** — pooled and Facebook/Instagram/TikTok/YouTube
+  models, plus an optional listwise XGBoost ranker.
+- **Protected inference API** — required API key, bounded requests, validated
+  payloads, CORS allowlist, restricted video sources, and generic error
+  responses that do not expose internals.
+- **Drift monitoring** — population stability index (PSI) over a rolling window
+  of predictions, served at `/api/v1/drift`.
+- **Batch pipeline** — GCS-backed video ingestion, transcode, upload manifests,
+  feature extraction, retraining, and Cloud Run deployment scripts.
+- **Reproducible quality gate** — pinned minimal test dependencies, Ruff,
+  pytest, Dependabot, and a read-only-token GitHub Actions workflow.
 
-Publishing short-form content is a lottery unless teams can rank candidate
-videos before posting. MinionsOS turns the historical performance of 13,142
-published posts into a model that answers the practical question:
+## Architecture
 
-> "Given the video, the caption, the platform, the planned publish time and the
-> content category — where will this post rank in engagement?"
+```text
+raw post data -> clean/dedupe -> processed posts
+                                  |
+             +--------------------+--------------------+
+             |                                         |
+       video pipeline                         label engineering
+  (download -> transcode -> GCS)        (engagement z-scores, train-only fit)
+             |                                         |
+             +----------> multimodal feature matrix <--+
+                                  |
+                      pooled + platform models
+                                  |
+               authenticated inference API + drift monitor
+```
 
-The answer is a percentile score plus interpretable signals (speech rate,
-hook motion, transcript, hashtags, sentiment) and concrete hook/caption
-recommendations. It is a **decision-support and prioritisation tool**, not a
-guarantee of viral success: with ~17% of engagement variance explained, the
-remaining variance is timing, feed algorithm and audience noise.
+The main runtime components are:
+
+1. **Data and feature pipeline** — `src/ingestion/`, `src/video/`, and
+   `src/ml/features/`.
+2. **Training and evaluation** — `src/ml/models/`, `src/ml/targets/`, and
+   `src/ml/evaluation/`.
+3. **Serving** — `src/ml/inference/` and `deploy/serving/`.
+4. **Operations** — `scripts/` and `docs/DEPLOYMENT.md`.
 
 ## Repository layout
 
-```
+```text
 src/
+  ingestion/         Dataset cleaning, validation, summaries
+  video/             Download, transcode, manifests, upload, dashboards
   ml/
-    cloud/            Cloud Run batch feature extraction (CLIP + Whisper)
-    features/         Feature extractors: visual, audio, text/meta, PCA, pipeline
-    models/           HistGB scoring model, XGBoost ranking model, trainer
-    inference/        Predictor + REST API server
-    targets/          Label engineering + leakage-free normalisation
-    evaluation/       Chronological backtest + walk-forward validation
-    feedback/         Drift detection (PSI) + performance tracking
-  video/              Scraper/upload pipeline (yt-dlp, transcoding, GCS manifests)
-utils/                Shared config, GCS helpers
-scripts/              One-shot production scripts (retrain, merge, backfill, deploy)
-tests/                Pytest suite (78 tests)
-docs/                 Model, benchmark, deployment and operations documentation
-deploy/serving/       Cloud Run serving image
+    features/        Visual, audio, text, PCA, feature pipeline
+    models/          Scoring, ranking, fusion, trainer, recommendations
+    targets/         Target engineering and leakage-free normalisation
+    evaluation/      Chronological backtests and walk-forward validation
+    feedback/        Drift detection and performance tracking
+    inference/       Predictor, hardened HTTP API, CLI
+    cloud/           Cloud Run batch extraction
+utils/               Typed environment configuration and GCS/ffmpeg helpers
+scripts/             Operational and one-off data/retraining scripts
+tests/               Unit tests and marked integration checks
+docs/                Modelling, evaluation, deployment, and team guides
+notebooks/           Sanitised exploratory analysis (not part of the pipeline)
+deploy/serving/      Inference container definition
+.github/             CI and dependency-update automation
 ```
 
-## Pipeline overview
+## Installation
 
+### Prerequisites
+
+- Python **3.12**
+- `ffmpeg` on `PATH` for video/audio processing
+- For the full pipeline: Google Cloud credentials with access to your configured
+  GCS buckets (Application Default Credentials preferred)
+- Optional native dependency: `libgl1` for OpenCV on Debian/Ubuntu containers
+
+### Set up locally
+
+```bash
+git clone https://github.com/leonhelfinger/Viralytics.git
+cd Viralytics
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+
+# Lint and unit-test environment (fast, pinned)
+pip install -r requirements-dev.txt
+
+# Full pipeline / integration environment (large: PyTorch, Whisper, OpenCV, ...)
+pip install -r requirements.txt
+
+cp .env.example .env
 ```
-raw funnel CSV  ->  clean/dedupe  ->  posts_clean.parquet (13,142 rows)
-                                        │
-              ┌─────────────────────────┼──────────────────────────┐
-              ▼                         ▼                          ▼
-      video pipeline              cloud extraction           label engineering
-      (yt-dlp -> 480p -> GCS,       (CLIP ViT-B/32 +            (engagement rate,
-      manifests with real         Whisper base, 12,718        z-score per platform
-      published_at)               videos, idempotent          and page, leak-free)
-              │                         │                          │
-              └──────────┬──────────────┴────────────┬─────────────┘
-                         ▼                           ▼
-              feature matrix (13,142 × 1,751)   production models
-              (merge_audio_upgrade.py)          (pooled + 4 platform)
-                         │
-                         ▼
-              REST API on Cloud Run  (score + recommendations + drift monitor)
+
+Edit `.env` with your own values. Do not commit it. For the API, generate a
+long random key:
+
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-## Feature engineering
+## Configuration
 
-Every post is represented by a fixed, deterministic feature vector produced by
-a single canonical function (`MultimodalFeatureExtractor.to_flat_feature_vector`),
-so training and inference always agree on the vocabulary.
+All configuration is read from environment variables through
+[`utils/config.py`](utils/config.py); `.env` is loaded by `python-dotenv` and
+shell/CI variables take precedence. Start from the documented
+[`.env.example`](.env.example).
 
-| Family | Features | Source |
-|---|---|---|
-| Visual embeddings | CLIP ViT-B/32 mean, max and hook vectors (3 x 512 dims) | video frames |
-| Visual dynamics | hook motion score, scene-cut count, brightness, contrast, sampled frames, duration | video frames |
-| Audio + speech | whisper-base: wpm, speech fraction, transcript word count, has-speech-hook, RMS energy, dynamics in dB | audio track |
-| Text | 64-dim hashed embedding + char/word/hashtag/mention/URL counts, sentiment, readability (Gunning-Fog), CTA flag, uppercase ratio | caption |
-| Temporal | cyclical hour / day-of-week encoding, weekend flag | `published_at` (backfilled from upload manifests, 42% coverage) |
-| Content metadata | one-hot `category_l0/l1/l2` (108 values) + `has_published_at` flag | campaign taxonomy |
+Important settings:
 
-Design decisions worth knowing:
+| Variable | Purpose |
+|---|---|
+| `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_ZONE` | Google Cloud project and location |
+| `GCS_RAW_BUCKET`, `GCS_PROCESSED_BUCKET` | GCS buckets used by the pipeline |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Optional local service-account path; prefer ADC |
+| `GEMINI_API_KEY` | Optional key for LLM-assisted recommendations |
+| `MINIONS_API_KEY` | **Required** for the inference API |
+| `MINIONS_CORS_ORIGINS` | Optional comma-separated browser-origin allowlist |
+| `MINIONS_VIDEO_ROOT` | Enables local `video_path` input inside this directory |
+| `MINIONS_ALLOWED_VIDEO_BUCKETS` | Buckets allowed for `gs://` video input |
 
-- **`published_at` is real.** The vendor CSV has no timestamp; the upload
-  pipeline recorded the platform's actual publish timestamp (via yt-dlp) in
-  GCS manifests, and `scripts/backfill_published_at.py` matches those back onto
-  the dataset (41.7% of rows, with full 24h-of-day spread).
-- **Unknown values are encoded explicitly.** A missing publish time is
-  `has_published_at=0` and a fixed neutral cyclical encoding, so tree models can
-  learn to treat "unknown" differently from "00:00".
-- **No target leakage in features.** Engagement, views, watch-hours and all
-  derived outcome columns are strictly excluded from the feature matrix.
+The API fails closed: it will not start without `MINIONS_API_KEY`. By default
+it binds to `127.0.0.1`, disables local video paths, and sends no CORS headers.
+Container deployments explicitly bind to `0.0.0.0`.
 
-## Targets and honest evaluation
+## Usage
 
-- **Labels** are the engagement rate (total engagement / views), log-transformed
-  and z-scored **within platform and page**. Rows without real engagement data
-  (2020-2022) are unlabelled (NaN), never fabricated as zero.
-- **Leakage-free normalisation:** z-scores and percentiles are fitted on the
-  training split only and applied to validation/test. This removed a real
-  lookahead that inflated earlier metrics.
-- **Chronological splits** (80/10/10 by year) and an **expanding-window
-  walk-forward** (each fold trains only on the past) keep evaluation out of
-  time.
-- **Degenerate folds are reported, not hidden.** Folds without enough labelled
-  data are marked `degenerate` with a reason in the report.
-- Metrics: Spearman rank correlation (primary), NDCG@K, MAE, R², and deltas
-  against a mean-predictor baseline.
+### Run the test suite
 
-## Models
+```bash
+python -m pytest -m "not integration"
+```
 
-| Model | Type | Purpose |
-|---|---|---|
-| Pooled scoring (config 3) | HistGradientBoosting regressor | 260 features: text + categories + visual/audio scalars + 48 PCA components of CLIP |
-| Platform scoring (FB/IG/TT/YT) | HistGradientBoosting regressor | one model per platform, same feature set |
-| Ranking (config 4) | XGBoost LambdaMART | listwise ranking with quarterly cohorts; used where it beats regression |
+Integration tests require the full dependencies and optional private data/model
+artifacts:
 
-The XGBoost ranker persists its native booster in a sidecar file (`.joblib.ubj`)
-instead of the pickle, so artifacts load reliably across environments. All
-training uses a deterministic seed and single-threaded OpenMP to avoid the
-macOS ARM64 XGBoost segfault.
+```bash
+pip install -r requirements.txt
+python -m pytest -m integration
+```
 
-## Results
+### Start the HTTP API
 
-- Pooled (chronological 80/10/10, test n=1,164): **Spearman 0.447**, R² 0.176.
-- Platform models: FB **0.522**, IG **0.374**, YT **0.538**, TT 0.161 (n=127, small sample).
-- Walk-forward (out-of-time): pooled 0.312; on 2026 data 0.416 with +0.16 R²
-  over the baseline predictor.
+```bash
+export MINIONS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python -m src.ml.inference.api
+```
 
-Full tables: [docs/BENCHMARK.md](docs/BENCHMARK.md) and [docs/WALK_FORWARD.md](docs/WALK_FORWARD.md).
+In another terminal:
+
+```bash
+curl -sS http://127.0.0.1:8600/health
+
+curl -sS -X POST http://127.0.0.1:8600/api/v1/predict \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $MINIONS_API_KEY" \
+  -d '{
+    "caption": "Epic try! #rugby",
+    "platform": "FB",
+    "category_l0": "Live & Highlights",
+    "published_at": "2025-05-24T19:00:00Z"
+  }'
+```
+
+The response contains a predicted engagement z-score, a 0–100 percentile, a
+top-performer probability, interpretable signals, and hook/caption
+recommendations. Models are loaded from `data/ml/models/`. If those private
+artifacts are absent, the predictor falls back to a small synthetic smoke-test
+model; its scores are **not meaningful** and must not be used for decisions.
+
+To score a video, use an allowed `gs://` object. Local file input is disabled
+unless you explicitly set `MINIONS_VIDEO_ROOT`:
+
+```bash
+export GCS_PROCESSED_BUCKET="your-processed-bucket"
+export GCP_PROJECT_ID="your-project-id"
+export MINIONS_VIDEO_ROOT="data/videos"   # local development only
+
+# The default allowed bucket is GCS_PROCESSED_BUCKET; objects must live under
+# VIDEO_GCS_PREFIX (default: videos).
+curl -sS -X POST http://127.0.0.1:8600/api/v1/predict \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $MINIONS_API_KEY" \
+  -d '{
+    "caption": "Epic try!",
+    "platform": "IG",
+    "video_path": "gs://your-processed-bucket/videos/instagram/<media-id>.mp4"
+  }'
+```
+
+`GET /health` is public and intentionally minimal. `/api/v1/predict`,
+`/api/v1/optimize`, and `/api/v1/drift` require `X-API-Key`; a missing or
+incorrect key returns `401`.
+
+### Command-line scoring
+
+```bash
+python -m src.ml.inference.cli \
+  --caption "Epic try! #rugby" \
+  --platform FB \
+  --duration 24 \
+  --json
+```
+
+### Video ingestion and retraining
+
+Configure `.env` first, then follow the full runbook in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Typical stages are:
+
+```bash
+python scripts/backfill_published_at.py
+python scripts/merge_audio_upgrade.py
+OMP_NUM_THREADS=1 python scripts/retrain_real_features.py
+python scripts/build_drift_baseline.py
+```
+
+## How it works
+
+### Feature families
+
+Each post is mapped to a deterministic feature vector through the canonical
+`MultimodalFeatureExtractor.to_flat_feature_vector` function, so training and
+inference share one vocabulary.
+
+| Family | Examples |
+|---|---|
+| Visual embeddings | CLIP ViT-B/32 mean, max, and hook vectors |
+| Visual dynamics | Hook motion, scene cuts, brightness, contrast, duration |
+| Audio and speech | Whisper transcript, WPM, speech fraction, energy dynamics |
+| Text | Hashed embedding, hashtag/mention/URL counts, sentiment, readability |
+| Temporal | Cyclic hour/day-of-week encoding; explicit missing-time flag |
+| Content metadata | Category one-hot features and publish-time availability |
+
+Outcome columns such as views, watch hours, and engagement are excluded from
+the feature matrix. Missing publish times are encoded explicitly rather than
+filled with midnight.
+
+### Evaluation
+
+- Labels are engagement rate, log-transformed and z-scored within platform and
+  page.
+- Normalisation statistics and percentiles are fitted on the training split only.
+- Evaluation uses chronological splits and expanding-window walk-forward folds.
+- Metrics include Spearman rank correlation, NDCG@K, MAE, R², and baseline
+  deltas. Degenerate folds are reported with a reason rather than hidden.
+
+See [`docs/MODELING.md`](docs/MODELING.md),
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md), and
+[`docs/WALK_FORWARD.md`](docs/WALK_FORWARD.md) for methodology and assumptions.
+
+## Reference results
+
+These figures come from a reference evaluation on a **private, organisation-
+owned dataset** (13,142 historical posts). The dataset and model artifacts are
+not included in this repository, so the numbers are not reproducible from a
+fresh clone.
+
+| Evaluation | Spearman | Notes |
+|---|---:|---|
+| Pooled chronological holdout | 0.447 | R² ≈ 0.176; test n = 1,164 |
+| Walk-forward pooled | 0.312 | Out-of-time validation |
+| Facebook | 0.522 | Platform model |
+| Instagram | 0.374 | Platform model |
+| YouTube | 0.538 | Platform model |
+| TikTok | 0.161 | Small test set (n = 127); high variance |
 
 ## Deployment
 
-Two Cloud Run components:
-
-1. **Batch extraction job** — downloads the 12,718 videos from GCS, extracts
-   CLIP + Whisper features into parquet shards (idempotent, race-free shard
-   naming, task-parallel).
-2. **Inference API service** — loads the production models and exposes
-   `/health`, `/api/v1/predict` and `/api/v1/drift` (PSI-based feature-drift
-   monitor on a rolling window of predictions). Authentication is enforced with
-   an `X-API-Key` header.
-
-Operational details, the runbook and the live service URL are in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The serving image contains no
-service-account key; GCS reads use the Cloud Run identity.
-
-## Quickstart
+The serving image and Cloud Run deployment are covered in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). In short:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# Local predictor smoke test
-OMP_NUM_THREADS=1 python - <<'PY'
-from src.ml.inference.predictor import MinionsOSPredictor
-p = MinionsOSPredictor()
-print(p.predict_video(caption="Epic try! #rugby", platform="FB",
-                      category_l0="Live & Highlights"))
-PY
-
-# Full test suite
-OMP_NUM_THREADS=1 python -m pytest tests/ -q
-
-# Regenerate the feature matrix and retrain (requires GCS access + .env)
-GOOGLE_APPLICATION_CREDENTIALS=config/le-wagon-2303-service-account.json \
-    python scripts/merge_audio_upgrade.py
-OMP_NUM_THREADS=1 python scripts/retrain_real_features.py
+export PROJECT="your-gcp-project"
+export REGION="us-central1"
+export MINIONS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+bash scripts/deploy_api.sh
 ```
+
+The deployment script stages a minimal build context, refuses credential-like
+files, passes the API key through a mode-600 environment file rather than a
+shell `eval`, and runs the container as a non-root user. Never copy service
+account keys into an image.
+
+## Development and quality checks
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+ruff format --check src utils tests scripts
+python -m pytest -m "not integration"
+```
+
+The GitHub Actions workflow runs the same checks on every pull request and push
+to `main`, with read-only repository permissions. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for expectations and review guidance.
+
+## Roadmap
+
+- Wire the local operations dashboard to real API/evaluation data and remove
+  hard-coded prototype metrics.
+- Persist drift-window state across Cloud Run instances.
+- Publish a versioned dataset/model card and reproducible evaluation bundle
+  where data licences permit.
+- Add an OpenAPI description and generated client examples.
+- Add per-user authentication and rate limiting for multi-tenant deployments.
+- Lock the full ML dependency stack and pin container images by digest.
+
+## Contributing and security
+
+Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before
+opening a pull request. For security issues, **do not open a public issue**;
+follow [`SECURITY.md`](SECURITY.md) instead.
+
+Never commit credentials, notebook outputs, private datasets, or trained model
+artifacts. Clear notebook outputs and run a secret scan before every push.
 
 ## Known limitations
 
-- **R² ≈ 0.17:** most engagement variance is not explainable from content
-  alone; the model is a prioritisation tool, not an exact forecaster.
-- **`published_at` coverage is 42%** — the remaining rows have an explicit
-  "unknown time" encoding.
-- **TikTok has only 127 test posts**, so its platform metrics are noisy.
-- The Streamlit dashboard (`src/video/web_dashboard.py`) still renders
-  hard-coded metrics; wiring it to `/api/v1/predict` is pending.
+- The model explains only part of engagement variance (R² ≈ 0.17 in the
+  reference split). Content, timing, distribution, and audience effects remain.
+- Publish-time coverage in the reference dataset is about 42%; missing values
+  are explicit but still limit temporal signal.
+- The TikTok holdout is small and its metrics are noisy.
+- The reference dataset and trained artifacts are private; a fresh clone can
+  exercise the pipeline and synthetic smoke-test path but not reproduce the
+  published metrics.
+- The operations dashboard is a local, unauthenticated prototype and is not a
+  production surface.
+- The API uses one shared static key and has no built-in per-client rate
+  limiting. Use infrastructure controls if it becomes a multi-tenant service.
+
+## License
+
+Released under the [MIT License](LICENSE).

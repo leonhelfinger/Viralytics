@@ -1,7 +1,7 @@
-"""Inference and serving pipeline for MinionsOS."""
+"""Inference and serving pipeline for Viralytics."""
 
 from __future__ import annotations
 
-from src.ml.inference.predictor import MinionsOSPredictor
+from src.ml.inference.predictor import ViralyticsPredictor
 
-__all__ = ["MinionsOSPredictor"]
+__all__ = ["ViralyticsPredictor"]

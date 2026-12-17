@@ -1,7 +1,7 @@
 """Download GCS videos to local ``data/videos`` for visual/audio feature extraction.
 
 The cloud scraper uploads 480p deliverables to
-``gs://sm-optimizer-processed/videos/<platform>/<media_id>.mp4``. Feature
+``gs://<GCS_PROCESSED_BUCKET>/videos/<platform>/<media_id>.mp4``. Feature
 extraction (cv2 / ffmpeg) needs local files, so this module resolves each post
 URL to its media ID and pulls the matching object down idempotently into the
 layout that :class:`VideoFileResolver` already indexes.
@@ -27,7 +27,9 @@ def _client():
     return storage.Client.from_service_account_json(str(service_account_credentials()))
 
 
-def _download_one(client, bucket, platform: str, folder: str, media_id: str, out_dir: Path) -> tuple[str, str]:
+def _download_one(
+    client, bucket, platform: str, folder: str, media_id: str, out_dir: Path
+) -> tuple[str, str]:
     dest = out_dir / folder / f"{media_id}.mp4"
     if dest.is_file() and dest.stat().st_size > 0:
         return media_id, "skip"

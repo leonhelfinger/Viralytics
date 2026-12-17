@@ -161,7 +161,7 @@ def _upload_via_library(
         except Exception as exc:
             last_err = exc
             if attempt < max_retries:
-                wait = 2 ** attempt
+                wait = 2**attempt
                 print(f"[gcs] attempt {attempt} failed; retrying in {wait}s: {exc}")
                 time.sleep(wait)
     raise last_err  # type: ignore[misc]
@@ -200,7 +200,7 @@ def _upload_via_gsutil(
             return True
         last_err = RuntimeError(res.stderr.strip() or res.stdout.strip() or "gsutil failed")
         if attempt < max_retries:
-            wait = 2 ** attempt
+            wait = 2**attempt
             print(f"[gcs] attempt {attempt} failed; retrying in {wait}s: {last_err}")
             time.sleep(wait)
     raise last_err  # type: ignore[misc]
@@ -230,14 +230,18 @@ def upload_file(
 
     if library_available():
         return _upload_via_library(
-            local, bucket, object_name,
+            local,
+            bucket,
+            object_name,
             skip_if_exists=skip_if_exists,
             content_type=content_type,
             max_retries=max_retries,
             dry_run=dry_run,
         )
     return _upload_via_gsutil(
-        local, bucket, object_name,
+        local,
+        bucket,
+        object_name,
         skip_if_exists=skip_if_exists,
         max_retries=max_retries,
         dry_run=dry_run,

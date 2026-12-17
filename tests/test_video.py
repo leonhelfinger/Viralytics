@@ -9,11 +9,22 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.video.download import media_id_from_url, platform_code_to_name, published_at_from_info, resolve
-from src.video.upload import _gcs_object_name, _process_one, run_pipeline, _MANIFEST_SCHEMA, write_records_to_gcs
-
+from src.video.download import (
+    media_id_from_url,
+    platform_code_to_name,
+    published_at_from_info,
+    resolve,
+)
+from src.video.upload import (
+    _MANIFEST_SCHEMA,
+    _gcs_object_name,
+    _process_one,
+    run_pipeline,
+    write_records_to_gcs,
+)
 
 # --- platform code mapping ---------------------------------------------------
+
 
 def test_platform_code_to_name_maps_codes():
     assert platform_code_to_name("YT") == "youtube"
@@ -25,8 +36,11 @@ def test_platform_code_to_name_maps_codes():
 
 # --- media id extraction (no I/O) -------------------------------------------
 
+
 def test_media_id_from_url_youtube_query():
-    assert media_id_from_url("https://www.youtube.com/watch?v=_iPeantXTXU", "youtube") == "_iPeantXTXU"
+    assert (
+        media_id_from_url("https://www.youtube.com/watch?v=_iPeantXTXU", "youtube") == "_iPeantXTXU"
+    )
 
 
 def test_media_id_from_url_youtube_shorts_youtu():
@@ -34,20 +48,28 @@ def test_media_id_from_url_youtube_shorts_youtu():
 
 
 def test_media_id_from_url_tiktok_numeric():
-    assert media_id_from_url("https://www.tiktok.com/@nzrugby/video/7612811988942474517", "tiktok") == "7612811988942474517"
+    assert (
+        media_id_from_url("https://www.tiktok.com/@nzrugby/video/7612811988942474517", "tiktok")
+        == "7612811988942474517"
+    )
 
 
 def test_media_id_from_url_fallback_last_segment():
-    assert media_id_from_url("https://www.instagram.com/reel/DJPodLgBQm8/", "instagram") == "DJPodLgBQm8"
+    assert (
+        media_id_from_url("https://www.instagram.com/reel/DJPodLgBQm8/", "instagram")
+        == "DJPodLgBQm8"
+    )
 
 
 # --- GCS object naming ------------------------------------------------------
+
 
 def test_gcs_object_name():
     assert _gcs_object_name("abc123", "youtube") == "videos/youtube/abc123.mp4"
 
 
 # --- resolve marks unsupported platforms (no network) -----------------------
+
 
 def test_resolve_unsupported_platform_in_pipeline():
     # Calling download.resolve on unsupported platform returns a tombstone with supported=False.
@@ -57,6 +79,7 @@ def test_resolve_unsupported_platform_in_pipeline():
 
 
 # --- _process_one (returns a record dict) -----------------------------------
+
 
 def test_process_one_unsupported_in_dry_run():
     row = {"url": "https://vimeo.com/123456789", "platform": "vimeo"}
@@ -97,6 +120,7 @@ def test_process_one_missing_url_status_skipped():
 
 # --- publish timestamp normalisation ----------------------------------------
 
+
 def test_published_at_from_timestamp():
     info = {"timestamp": 1774159232}
     assert published_at_from_info(info).startswith("2026-03")
@@ -113,6 +137,7 @@ def test_published_at_none_when_missing():
 
 # --- run_pipeline dry-run summary -------------------------------------------
 
+
 def test_run_pipeline_dry_run_aggregates():
     df = pd.DataFrame(
         {
@@ -125,10 +150,10 @@ def test_run_pipeline_dry_run_aggregates():
             "platform": ["YT", "IG", "FB", "vimeo"],
         }
     )
-    res = run_pipeline(df, dry_run=True)
+    res = run_pipeline(df, dry_run=True, bucket="test-bucket")
     assert res.attempted == 4
-    assert res.uploaded == 3          # YT + IG + FB dry-run count as uploaded
-    assert res.unsupported == 1        # vimeo
+    assert res.uploaded == 3  # YT + IG + FB dry-run count as uploaded
+    assert res.unsupported == 1  # vimeo
     assert res.failed == 0
 
 
@@ -139,7 +164,7 @@ def test_run_pipeline_platform_filter():
             "platform": ["YT", "TT"],
         }
     )
-    res = run_pipeline(df, dry_run=True, platforms=["youtube"])
+    res = run_pipeline(df, dry_run=True, bucket="test-bucket", platforms=["youtube"])
     assert res.attempted == 1
     assert res.uploaded == 1
     assert res.unsupported == 0
@@ -148,16 +173,31 @@ def test_run_pipeline_platform_filter():
 
 # --- manifest / status sheet writing ----------------------------------------
 
+
 def test_run_pipeline_produces_index_shards(monkeypatch):
     # Verify run_pipeline's incremental index flush fires without touching GCS.
     from src.video import upload as up_mod
+
     calls = []
-    monkeypatch.setattr(up_mod, "append_index_shard",
-                        lambda *a, **k: calls.append(("index", len(a[0]))) or "gs://x/p.parquet")
+    monkeypatch.setattr(
+        up_mod,
+        "append_index_shard",
+        lambda *a, **k: calls.append(("index", len(a[0]))) or "gs://x/p.parquet",
+    )
     monkeypatch.setattr(up_mod, "append_failed_sheet", lambda *a, **k: None)
-    df = pd.DataFrame({"url": [f"https://www.youtube.com/watch?v=id{i}" for i in range(25)],
-                       "platform": ["YT"] * 25})
-    res = up_mod.run_pipeline(df, dry_run=True, concurrency=4, index_flush_every=10)
+    df = pd.DataFrame(
+        {
+            "url": [f"https://www.youtube.com/watch?v=id{i}" for i in range(25)],
+            "platform": ["YT"] * 25,
+        }
+    )
+    res = up_mod.run_pipeline(
+        df,
+        dry_run=True,
+        bucket="test-bucket",
+        concurrency=4,
+        index_flush_every=10,
+    )
     assert len([c for c in calls if c[0] == "index"]) >= 3  # 10, 20, final 5
     assert res.attempted == 25
 
@@ -171,8 +211,13 @@ def test_manifest_schema_columns():
 
 def test_write_records_dry_run_returns_paths_and_no_status_file_when_no_failures(tmp_path):
     records = [
-        {"platform": "youtube", "post_id": "a", "url": "u", "status": "uploaded",
-         "gcs_path": "gs://b/x.mp4"},
+        {
+            "platform": "youtube",
+            "post_id": "a",
+            "url": "u",
+            "status": "uploaded",
+            "gcs_path": "gs://b/x.mp4",
+        },
     ]
     manifest, status = write_records_to_gcs(records, "b", dry_run=True, staging_dir=tmp_path)
     assert manifest and manifest.startswith("gs://b/manifests/video_manifest_")
@@ -187,10 +232,26 @@ def test_write_records_failure_filtering_logic():
     import pandas as pd
 
     records = [
-        {"platform": "youtube", "post_id": "a", "url": "u1", "status": "uploaded",
-         "gcs_path": "gs://b/x.mp4", "published_at": "2026-01-01T00:00:00Z", "sha256": "ab", "error": None},
-        {"platform": "youtube", "post_id": "b", "url": "u2", "status": "failed",
-         "gcs_path": "gs://b/y.mp4", "published_at": None, "sha256": None, "error": "upload boom"},
+        {
+            "platform": "youtube",
+            "post_id": "a",
+            "url": "u1",
+            "status": "uploaded",
+            "gcs_path": "gs://b/x.mp4",
+            "published_at": "2026-01-01T00:00:00Z",
+            "sha256": "ab",
+            "error": None,
+        },
+        {
+            "platform": "youtube",
+            "post_id": "b",
+            "url": "u2",
+            "status": "failed",
+            "gcs_path": "gs://b/y.mp4",
+            "published_at": None,
+            "sha256": None,
+            "error": "upload boom",
+        },
     ]
     df = pd.DataFrame(records)
     for col in _MANIFEST_SCHEMA:
@@ -246,17 +307,22 @@ def test_run_pipeline_direct_skips_existing_objects(monkeypatch):
         }
     )
 
-    res = up_mod.run_pipeline(df, dry_run=False, skip_existing=True)
+    res = up_mod.run_pipeline(
+        df,
+        dry_run=False,
+        bucket="test-bucket",
+        skip_existing=True,
+    )
     assert res.skipped_existing == 1
     assert res.uploaded == 1
     assert res.attempted == 2
     # Only the new video should have been sent to _process_one
     assert processed_posts == ["https://www.youtube.com/watch?v=new_video"]
 
-def test_build_ydl_opts_with_browser_cookies():
-    from src.video.download import _build_ydl_opts
 
-    opts = _build_ydl_opts(cookies_from_browser="chrome")
+def test_build_ydl_opts_with_browser_cookies():
+    from src.video.extractors.base import build_ydl_opts
+
+    opts = build_ydl_opts(cookies_from_browser="chrome")
     assert opts.get("cookiesfrombrowser") == ("chrome",)
     assert "User-Agent" in opts.get("http_headers", {})
-
